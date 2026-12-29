@@ -3,21 +3,17 @@ import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/enums.dart' as enums;
 import 'appwrite_config.dart';
 
-/// Calls trusted Appwrite Functions using the current user's authenticated session.
+/// Calls trusted Appwrite Functions using a short-lived user JWT.
 class RydgoFunctionService {
   static final Functions _functions = Functions(RydgoBackend.client);
 
   static Future<Map<String, dynamic>> provisionProfile({
     required String fullName,
   }) async {
-    final result = await _functions.createExecution(
+    return _execute(
       functionId: 'rydgo-profile-provision',
-      body: jsonEncode({'fullName': fullName}),
-      xasync: false,
-      path: '/',
-      method: enums.ExecutionMethod.pOST,
+      body: {'fullName': fullName},
     );
-    return _decode(result.responseBody, result.responseStatusCode);
   }
 
   static Future<Map<String, dynamic>> submitDriverApplication({
@@ -25,45 +21,51 @@ class RydgoFunctionService {
     required String registrationNumber,
     required String model,
   }) async {
-    final result = await _functions.createExecution(
+    return _execute(
       functionId: 'rydgo-driver-apply',
-      body: jsonEncode({
+      body: {
         'vehicleType': vehicleType,
         'registrationNumber': registrationNumber,
         'model': model,
-      }),
-      xasync: false,
-      path: '/',
-      method: enums.ExecutionMethod.pOST,
+      },
     );
-    return _decode(result.responseBody, result.responseStatusCode);
   }
 
   static Future<Map<String, dynamic>> listDriverApplications() async {
-    final result = await _functions.createExecution(
+    return _execute(
       functionId: 'rydgo-driver-apply',
-      body: jsonEncode({'action': 'admin_list'}),
-      xasync: false,
-      path: '/',
-      method: enums.ExecutionMethod.pOST,
+      body: {'action': 'admin_list'},
     );
-    return _decode(result.responseBody, result.responseStatusCode);
   }
 
   static Future<Map<String, dynamic>> reviewDriverApplication({
     required String driverUserId,
     required String decision,
   }) async {
-    final result = await _functions.createExecution(
+    return _execute(
       functionId: 'rydgo-driver-apply',
-      body: jsonEncode({
+      body: {
         'action': 'admin_review',
         'driverUserId': driverUserId,
         'decision': decision,
-      }),
+      },
+    );
+  }
+
+  static Future<Map<String, dynamic>> _execute({
+    required String functionId,
+    required Map<String, dynamic> body,
+  }) async {
+    // Function runtimes do not automatically receive the user's session JWT.
+    // Create a short-lived JWT from the authenticated account and forward it.
+    final jwt = await RydgoBackend.account.createJWT();
+    final result = await _functions.createExecution(
+      functionId: functionId,
+      body: jsonEncode(body),
       xasync: false,
       path: '/',
       method: enums.ExecutionMethod.pOST,
+      headers: {'x-appwrite-user-jwt': jwt.jwt},
     );
     return _decode(result.responseBody, result.responseStatusCode);
   }
