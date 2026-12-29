@@ -3,10 +3,10 @@ import 'appwrite_config.dart';
 import 'auth_page.dart';
 import 'ride_service.dart';
 import 'driver_onboarding_page.dart';
+import 'location_search_field.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Initializes the public Appwrite client. No secret key is embedded.
   RydgoBackend.client;
   runApp(const RydgoApp());
 }
@@ -40,10 +40,12 @@ class _RoleHomePageState extends State<RoleHomePage> {
   String role = 'Rider';
   String vehicle = 'Bike';
   bool bookingBusy = false;
+  final pickup = TextEditingController();
+  final destination = TextEditingController();
 
   Future<void> _requestRide() async {
     if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter pickup and destination first.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose pickup and destination first.')));
       return;
     }
     setState(() => bookingBusy = true);
@@ -57,15 +59,19 @@ class _RoleHomePageState extends State<RoleHomePage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ride request created: $rideId. Driver matching is not active yet.')));
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ride request could not be saved. Backend permissions or connection need configuration.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ride request could not be saved. Backend permissions or connection need configuration.')));
     } finally {
       if (mounted) setState(() => bookingBusy = false);
     }
   }
-  final pickup = TextEditingController();
-  final destination = TextEditingController();
+
+  void _swapLocations() {
+    final oldPickup = pickup.text;
+    pickup.text = destination.text;
+    destination.text = oldPickup;
+  }
 
   @override
   void dispose() {
@@ -124,9 +130,12 @@ class _RoleHomePageState extends State<RoleHomePage> {
             if (role == 'Rider') ...[
               const Text('Where are you going?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              TextField(controller: pickup, decoration: const InputDecoration(prefixIcon: Icon(Icons.my_location), labelText: 'Pickup location', border: OutlineInputBorder())),
-              const SizedBox(height: 12),
-              TextField(controller: destination, decoration: const InputDecoration(prefixIcon: Icon(Icons.location_on_outlined), labelText: 'Destination', border: OutlineInputBorder())),
+              LocationSearchField(controller: pickup, label: 'Pickup location', icon: Icons.my_location),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert), label: const Text('Swap pickup & destination')),
+              ),
+              LocationSearchField(controller: destination, label: 'Where to?', icon: Icons.location_on_outlined),
               const SizedBox(height: 16),
               const Text('Choose your ride', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
@@ -137,7 +146,8 @@ class _RoleHomePageState extends State<RoleHomePage> {
               Card(child: ListTile(leading: const Icon(Icons.currency_rupee), title: const Text('Indicative starting fare'), subtitle: const Text('Demo estimate only; final pricing is not connected.'), trailing: Text('₹$fare+', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))),
               FilledButton.icon(
                 onPressed: bookingBusy ? null : _requestRide,
-                icon: bookingBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search), label: Text(bookingBusy ? 'Sending request...' : 'Request a ride'),
+                icon: bookingBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
+                label: Text(bookingBusy ? 'Sending request...' : 'Request a ride'),
               ),
             ] else ...[
               const Text('Driver workspace', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
