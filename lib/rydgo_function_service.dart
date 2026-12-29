@@ -54,6 +54,12 @@ class RydgoFunctionService {
     );
   }
 
+  static Future<List<Map<String, dynamic>>> myActiveDriverRides() async {
+    final result = await _execute(functionId: 'rydgo-driver-apply', body: {'action': 'driver_my_active_rides'});
+    final rows = result['rides'];
+    if (rows is! List) return <Map<String, dynamic>>[];
+    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
   static Future<List<Map<String, dynamic>>> availableDriverRides() async {
     final result = await _execute(
       functionId: 'rydgo-driver-apply',
