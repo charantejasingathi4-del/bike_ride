@@ -1,17 +1,17 @@
-import { Account, Client, Databases } from "node-appwrite";
+import { Account, Client, TablesDB } from "node-appwrite";
 
 export default async ({ req, res, error }: any) => {
   try {
     const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
     const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
-    const apiKey = process.env.APPWRITE_FUNCTION_API_KEY;
+    const apiKey = req.headers["x-appwrite-key"];
     const jwt = req.headers["x-appwrite-user-jwt"];
     if (!endpoint || !projectId || !apiKey) return res.json({ ok: false, message: "Function server configuration is incomplete." }, 500);
     if (!jwt) return res.json({ ok: false, message: "Authentication required." }, 401);
 
     const account = new Account(new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt));
     const user = await account.get();
-    const db = new Databases(new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey));
+    const db = new TablesDB(new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey));
     const body = req.bodyJson ?? {};
     const suppliedName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const fullName = suppliedName || user.name || user.email.split("@")[0];
