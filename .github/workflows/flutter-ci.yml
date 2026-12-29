@@ -18,6 +18,8 @@ jobs:
           cache: true
       - name: Flutter version
         run: flutter --version
+      - name: Generate missing Flutter platform projects
+        run: flutter create --platforms=android,ios --org com.rydgo .
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
