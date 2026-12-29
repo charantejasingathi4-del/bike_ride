@@ -1,4 +1,4 @@
-import { Account, Client, TablesDB } from "node-appwrite";
+import { Account, Client, Permission, Role, TablesDB } from "node-appwrite";
 
 export default async ({ req, res, error }: any) => {
   try {
@@ -23,7 +23,7 @@ export default async ({ req, res, error }: any) => {
     } catch (e: any) {
       if (e.code !== 404) throw e;
     }
-    const row = await db.createRow({ databaseId: "rydgo_main", tableId: "profiles", rowId: user.$id, data: { user_id: user.$id, full_name: fullName, email: user.email, role: "rider", preferred_language: "en", created_at: new Date().toISOString() } });
+    const row = await db.createRow({ databaseId: "rydgo_main", tableId: "profiles", rowId: user.$id, data: { user_id: user.$id, full_name: fullName, email: user.email, role: "rider", preferred_language: "en", created_at: new Date().toISOString() }, permissions: [Permission.read(Role.user(user.$id))] });
     return res.json({ ok: true, profile: row, created: true });
   } catch (e: any) {
     error(e?.stack ?? String(e));
