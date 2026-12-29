@@ -14,11 +14,22 @@ class _RiderRideTrackingPageState extends State<RiderRideTrackingPage> {
   bool _loading = true;
   String? _error;
   Map<String, dynamic> _ride = const {};
+  GoogleMapController? _mapController;
   @override void initState() { super.initState(); _refresh(); _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh()); }
   Future<void> _refresh() async {
     try {
       final ride = await RydgoFunctionService.riderRideTracking(widget.rideId);
-      if (mounted) setState(() { _ride = ride; _error = null; _loading = false; });
+      if (mounted) {
+        setState(() { _ride = ride; _error = null; _loading = false; });
+        final location = ride['driverLocation'];
+        if (location is Map) {
+          final lat = double.tryParse('${location['latitude']}');
+          final lng = double.tryParse('${location['longitude']}');
+          if (lat != null && lng != null && lat.isFinite && lng.isFinite && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            await _mapController?.animateCamera(CameraUpdate.newLatLng(LatLng(lat, lng)));
+          }
+        }
+      }
       if (ride['status'] == 'completed' || ride['status'] == 'cancelled') _timer?.cancel();
     } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
@@ -56,7 +67,7 @@ class _RiderRideTrackingPageState extends State<RiderRideTrackingPage> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: GoogleMap(
-                key: ValueKey('$latitude,$longitude'),
+                onMapCreated: (controller) => _mapController = controller,
                 initialCameraPosition: CameraPosition(
                   target: LatLng(latitude, longitude),
                   zoom: 15,
