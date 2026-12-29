@@ -1,22 +1,28 @@
 # RYDGO feature status
 
-Status snapshot: initial engineering scaffold. This is not a production launch declaration.
+Status snapshot: 2026-12-29. CI and deployment checks are distinguished from live product functionality.
 
 | Feature | Current state |
 |---|---|
-| Flutter starter UI | Source committed; build not yet verified |
-| Appwrite project | Created |
-| TablesDB schema | 10 tables created |
-| Android platform | Registered in Appwrite |
-| iOS platform | Registered in Appwrite |
-| Email/password screen | Source committed; live test pending |
-| Ride request service | Source committed; permissions/test pending |
-| Telugu/Hindi strings | Starter localization strings added; UI wiring pending |
-| Driver dispatch | Not implemented |
-| GPS tracking | Not implemented |
-| Payment processing | Not implemented |
-| SOS escalation | Not implemented |
-| Admin dashboard | Not implemented |
-| Store releases | Not built or submitted |
+| Flutter Android source | Implemented; Android debug CI build passed |
+| Flutter iOS source | Implemented; iOS simulator CI build passed |
+| Flutter analysis and widget tests | Passed in GitHub Actions |
+| Appwrite project and TablesDB | Created; schema exists |
+| Private driver verification bucket | Created; authenticated upload/review flow not yet verified |
+| Email/password auth UI | Implemented; live registration/login and recovery tests pending |
+| Phone OTP | Provider quota blocker previously observed |
+| Keyboard-aware authentication UI | Updated and CI passed |
+| Profile provisioning function | Deployed and ready; authenticated profile creation not yet verified |
+| Driver application function | Latest manual deployment ready; authenticated application not yet verified |
+| Owner approval | Server-side code exists; owner allowlist is empty and runtime test pending |
+| Ride request | Server function source saves a request; authenticated booking not yet verified |
+| Location search and route estimate | Prototype only; not production dispatch or authoritative fare |
+| Telugu/Hindi localization | Starter strings exist; complete UI coverage and language QA pending |
+| Driver dispatch/matching | Not implemented |
+| Live GPS tracking | Not implemented |
+| Payment processing/commission | Not implemented |
+| SOS/emergency escalation | Not implemented |
+| Production admin dashboard | Not verified |
+| Store release | Not submitted |
 
-Do not accept real bookings until server-side authorization, dispatch, safety, payment, legal and operational testing are complete.
+Do not accept real bookings until authenticated end-to-end ride lifecycle, permissions, dispatch, safety, payments, legal and operational checks are complete.
