@@ -4,6 +4,7 @@ import 'auth_page.dart';
 import 'ride_service.dart';
 import 'driver_onboarding_page.dart';
 import 'location_search_field.dart';
+import 'driver_ride_feed_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -153,7 +154,7 @@ class _RoleHomePageState extends State<RoleHomePage> {
               const Text('Driver workspace', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
               Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined), title: const Text('Driver onboarding'), subtitle: const Text('Submit vehicle details for manual review.'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverOnboardingPage())))),
-              const Card(child: ListTile(leading: Icon(Icons.toggle_on_outlined), title: Text('Go online'), subtitle: Text('Live driver availability is not enabled yet.'))),
+              Card(child: ListTile(leading: const Icon(Icons.local_taxi_outlined), title: const Text('Driver ride requests'), subtitle: const Text('Go online and view eligible ride requests.'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverRideFeedPage())))),
             ],
             const SizedBox(height: 16),
             const Text('Built for safer, smarter travel', style: TextStyle(fontWeight: FontWeight.bold)),
