@@ -1,8 +1,6 @@
-import { Client, Account, TablesDB, ID } from "node-appwrite";
+import { Client, Account, TablesDB } from "node-appwrite";
 
-type Payload = {
-  fullName?: string;
-};
+type Payload = { fullName?: string };
 
 export default async ({ req, res, log, error }: any) => {
   try {
@@ -18,17 +16,12 @@ export default async ({ req, res, log, error }: any) => {
       return res.json({ ok: false, message: "Server configuration incomplete" }, 500);
     }
 
-    // Verify the caller's JWT with Appwrite; never trust a client-supplied user ID.
     const userClient = new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt);
-    const account = new Account(userClient);
-    const user = await account.get();
-
-    let payload: Payload = {};
-    try { payload = req.bodyJson ?? {}; } catch { payload = {}; }
+    const user = await new Account(userClient).get();
+    const payload: Payload = req.bodyJson ?? {};
     const fullName = (payload.fullName || user.name || "").trim();
     if (!fullName) return res.json({ ok: false, message: "Full name is required" }, 400);
 
-    // Server credential is used only after caller identity has been verified.
     const serverClient = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
     const tables = new TablesDB(serverClient);
     try {
@@ -45,6 +38,9 @@ export default async ({ req, res, log, error }: any) => {
       data: {
         user_id: user.$id,
         full_name: fullName,
+        email: user.email,
+        role: "rider",
+        preferred_language: "en",
         created_at: new Date().toISOString(),
       },
     });
