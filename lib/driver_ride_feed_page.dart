@@ -11,7 +11,14 @@ class DriverRideFeedPage extends StatefulWidget {
 }
 
 class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
+  @override
+  void initState() {
+    super.initState();
+    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) { if (_online && !_loading) _refresh(); });
+  }
   bool _online = false;
+  Timer? _pollTimer;
+  List<Map<String, dynamic>> _activeRides = const [];
   bool _loading = false;
   String? _error;
   List<Map<String, dynamic>> _rides = const [];
@@ -29,7 +36,7 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
         await _refresh();
       } else {
         await _stopLocationSharing();
-        if (mounted) setState(() { _rides = const []; _locationStatus = 'Location sharing is off'; });
+        if (mounted) setState(() { _rides = const []; _activeRides = const []; _locationStatus = 'Location sharing is off'; });
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -83,6 +90,7 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
   @override
   void dispose() {
     _positionSubscription?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -90,8 +98,8 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
     if (!_online) return;
     setState(() { _loading = true; _error = null; });
     try {
-      final rides = await RydgoFunctionService.availableDriverRides();
-      if (mounted) setState(() => _rides = rides);
+      final results = await Future.wait([RydgoFunctionService.availableDriverRides(), RydgoFunctionService.myActiveDriverRides()]);
+      if (mounted) setState(() { _rides = results[0]; _activeRides = results[1]; });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -137,7 +145,21 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
             ),
             if (_loading) const LinearProgressIndicator(),
             const SizedBox(height: 12),
-            if (_rides.isEmpty && !_loading)
+            if (_activeRides.isNotEmpty) ...[
+              const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Your assigned rides', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+              for (final ride in _activeRides)
+                Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${ride['vehicleType'] ?? 'Ride'} • ${ride['status'] ?? ''}'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.my_location), title: Text('${ride['pickup'] ?? 'Pickup'}')),
+                  ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.location_on_outlined), title: Text('${ride['destination'] ?? 'Destination'}')),
+                  Align(alignment: Alignment.centerRight, child: FilledButton(
+                    onPressed: _loading ? null : () => _transition('${ride['rideId']}', ride['status'] == 'accepted' ? 'started' : 'completed'),
+                    child: Text(ride['status'] == 'accepted' ? 'Start trip' : 'Complete trip'),
+                  )),
+                ]))),
+            ],
+            if (_rides.isNotEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('New ride requests', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            if (_rides.isEmpty && !_loading && _activeRides.isEmpty)
               const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No eligible ride requests right now. Pull refresh to check again.'))),
             for (final ride in _rides)
               Card(
