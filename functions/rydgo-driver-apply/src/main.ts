@@ -17,6 +17,53 @@ export default async ({ req, res, log, error }: any) => {
     const db = new TablesDB(client);
     const body = (req.bodyJson ?? {}) as Payload;
 
+    if (body.action === "driver_set_online" || body.action === "driver_set_offline") {
+      const profile = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+      if (profile.verification_status !== "approved") {
+        return res.json({ ok: false, message: "Only approved drivers can go online." }, 403);
+      }
+      const online = body.action === "driver_set_online";
+      const now = new Date().toISOString();
+      await db.updateRow({
+        databaseId: "rydgo_main",
+        tableId: "driver_profiles",
+        rowId: user.$id,
+        data: { is_online: online, last_seen_at: now }
+      });
+      return res.json({ ok: true, isOnline: online, message: online ? "Driver is online." : "Driver is offline." });
+    }
+
+    if (body.action === "driver_location_update") {
+      const profile = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+      if (profile.verification_status !== "approved" || profile.is_online !== true) {
+        return res.json({ ok: false, message: "Only approved online drivers can share live location." }, 403);
+      }
+      const latitude = Number((body as any).latitude);
+      const longitude = Number((body as any).longitude);
+      const accuracy = Number((body as any).accuracy ?? 0);
+      const heading = Number((body as any).heading ?? 0);
+      const speed = Number((body as any).speed ?? 0);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
+          !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100 ||
+          !Number.isFinite(heading) || heading < 0 || heading >= 360 ||
+          !Number.isFinite(speed) || speed < 0) {
+        return res.json({ ok: false, message: "Invalid GPS coordinates or sensor values." }, 400);
+      }
+      const now = new Date().toISOString();
+      await db.updateRow({
+        databaseId: "rydgo_main",
+        tableId: "driver_profiles",
+        rowId: user.$id,
+        data: {
+          last_location_json: JSON.stringify({ latitude, longitude, accuracy, heading, speed }),
+          location_updated_at: now,
+          last_seen_at: now
+        }
+      });
+      return res.json({ ok: true, locationUpdatedAt: now });
+    }
+
     if (body.action === "ride_request") {
       const pickup = String((body as any).pickup ?? "").trim();
       const destination = String((body as any).destination ?? "").trim();
