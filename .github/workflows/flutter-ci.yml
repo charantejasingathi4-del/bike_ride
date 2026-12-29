@@ -22,6 +22,9 @@ jobs:
         run: flutter create --platforms=android,ios --org com.rydgo .
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36'
+          accept-android-sdk-licenses: true
       - name: Set Android compile SDK
         shell: bash
         run: |
@@ -42,7 +45,6 @@ jobs:
           if not found:
               raise SystemExit("Could not find flutter.compileSdkVersion in generated Android Gradle files")
           PY
-          yes | sdkmanager "platforms;android-36"
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
