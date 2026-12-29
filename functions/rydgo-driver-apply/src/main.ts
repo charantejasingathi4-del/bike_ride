@@ -1,4 +1,4 @@
-import { Account, Client, ID, Query, TablesDB } from "node-appwrite";
+import { Account, Client, ID, Permission, Query, Role, TablesDB } from "node-appwrite";
 
 type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string };
 
@@ -40,7 +40,8 @@ export default async ({ req, res, log, error }: any) => {
           status: "requested",
           created_at: now,
           requested_at: now
-        }
+        },
+        permissions: [Permission.read(Role.user(user.$id))]
       });
       log("Ride request created for rider " + user.$id + " (" + ride.$id + ")");
       return res.json({ ok: true, rideId: ride.$id, status: "requested", message: "Ride request saved. Driver matching is not active yet." });
@@ -88,8 +89,8 @@ export default async ({ req, res, log, error }: any) => {
       if (e.code !== 404) throw e;
     }
     const now = new Date().toISOString();
-    await db.createRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id, data: { user_id: user.$id, verification_status: "pending", is_online: false, created_at: now } });
-    await db.createRow({ databaseId: "rydgo_main", tableId: "vehicles", rowId: ID.unique(), data: { driver_user_id: user.$id, vehicle_type: vehicleType, registration_number: registrationNumber, model, verification_status: "pending" } });
+    await db.createRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id, data: { user_id: user.$id, verification_status: "pending", is_online: false, created_at: now }, permissions: [Permission.read(Role.user(user.$id))] });
+    await db.createRow({ databaseId: "rydgo_main", tableId: "vehicles", rowId: ID.unique(), data: { driver_user_id: user.$id, vehicle_type: vehicleType, registration_number: registrationNumber, model, verification_status: "pending" }, permissions: [Permission.read(Role.user(user.$id))] });
     return res.json({ ok: true, message: "Driver application submitted for review." });
   } catch (e: any) {
     error(e?.stack ?? String(e));
