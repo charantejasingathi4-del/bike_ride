@@ -97,14 +97,35 @@ class _AuthPageState extends State<AuthPage> {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      // Appwrite permits one active session per client. Clear a stale session
-      // before exchanging the OTP; 401 means no current session exists.
+      // Reuse an existing authenticated session when it belongs to the
+      // OTP user. Only replace a session belonging to a different account.
+      bool sessionReady = false;
       try {
-        await RydgoBackend.account.deleteSession(sessionId: 'current');
+        final current = await RydgoBackend.account.get();
+        if (current.$id == _tokenUserId) {
+          sessionReady = true;
+        } else {
+          await RydgoBackend.account.deleteSession(sessionId: 'current');
+        }
       } on AppwriteException catch (sessionError) {
         if (sessionError.code != 401) rethrow;
       }
-      await RydgoBackend.account.createSession(userId: _tokenUserId!, secret: code);
+
+      if (!sessionReady) {
+        try {
+          await RydgoBackend.account.createSession(
+            userId: _tokenUserId!, secret: code);
+        } on AppwriteException catch (createError) {
+          // A session may have become active between the check and exchange.
+          final message = (createError.message ?? '').toLowerCase();
+          if (!message.contains('session is active') &&
+              !message.contains('active session')) {
+            rethrow;
+          }
+          final current = await RydgoBackend.account.get();
+          if (current.$id != _tokenUserId) rethrow;
+        }
+      }
       if (_register && _name.text.trim().isNotEmpty) {
         await RydgoBackend.account.updateName(name: _name.text.trim());
       }
