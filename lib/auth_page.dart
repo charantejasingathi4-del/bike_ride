@@ -73,8 +73,15 @@ class _AuthPageState extends State<AuthPage> {
             : 'Enter the verification code sent to $_identifier.';
       });
     } on AppwriteException catch (err) {
-      if (mounted) setState(() => _error =
-          '${err.message ?? 'Could not send OTP.'} Check Appwrite Auth settings and delivery provider.');
+      if (mounted) {
+        final message = err.message ?? 'Could not send OTP.';
+        final phoneLimitReached = _channel == _AuthChannel.phone &&
+            RegExp(r'(limit|quota).*(exceed|reached)|(exceed|reached).*(limit|quota)',
+              caseSensitive: false).hasMatch(message);
+        setState(() => _error = phoneLimitReached
+            ? 'Phone OTP limit reached for this billing cycle. Switch to Email OTP, or ask the project owner to review Appwrite phone authentication limits and SMS delivery settings.'
+            : '$message Check Appwrite Auth settings and delivery provider.');
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not send OTP. Check your connection and try again.');
     } finally {
@@ -123,9 +130,15 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+  Widget build(BuildContext context) {
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(child: Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + keyboardInset),
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Icon(Icons.electric_moped, size: 64, color: Color(0xFF5B43D6)),
@@ -192,6 +205,8 @@ class _AuthPageState extends State<AuthPage> {
             textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
         ]),
       ),
-    ))),
-  );
+        ),
+      )),
+    );
+  }
 }
