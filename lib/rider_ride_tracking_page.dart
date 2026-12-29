@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'rydgo_function_service.dart';
 
 class RiderRideTrackingPage extends StatefulWidget {
@@ -25,6 +26,11 @@ class _RiderRideTrackingPageState extends State<RiderRideTrackingPage> {
   @override Widget build(BuildContext context) {
     final location = _ride['driverLocation'];
     final gps = location is Map ? Map<String, dynamic>.from(location) : null;
+    final latitude = gps == null ? null : double.tryParse('${gps['latitude']}');
+    final longitude = gps == null ? null : double.tryParse('${gps['longitude']}');
+    final hasCoordinates = latitude != null && longitude != null &&
+        latitude.isFinite && longitude.isFinite &&
+        latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
     final status = '${_ride['status'] ?? 'requested'}';
     final steps = ['requested', 'accepted', 'started', 'completed'];
     final activeIndex = steps.indexOf(status);
@@ -42,10 +48,37 @@ class _RiderRideTrackingPageState extends State<RiderRideTrackingPage> {
       ])),
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Driver location', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
-        if (gps == null) const Text('Waiting for driver assignment and a fresh GPS update.') else ...[
-          Text('Latitude: ${gps['latitude']}'), Text('Longitude: ${gps['longitude']}'), Text('GPS accuracy: ${gps['accuracy']} m'), Text('Last update: ${_ride['locationUpdatedAt']}'),
+        if (!hasCoordinates)
+          const Text('Waiting for driver assignment and a fresh GPS update.')
+        else ...[
+          SizedBox(
+            height: 260,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: GoogleMap(
+                key: ValueKey('$latitude,$longitude'),
+                initialCameraPosition: CameraPosition(
+                  target: LatLng(latitude, longitude),
+                  zoom: 15,
+                ),
+                markers: {
+                  Marker(
+                    markerId: const MarkerId('rydgo-driver'),
+                    position: LatLng(latitude, longitude),
+                    infoWindow: const InfoWindow(title: 'Your driver'),
+                  ),
+                },
+                myLocationButtonEnabled: false,
+                zoomControlsEnabled: true,
+                mapToolbarEnabled: false,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('GPS accuracy: ${gps['accuracy']} m'),
+          Text('Last update: ${_ride['locationUpdatedAt']}'),
         ],
-        const SizedBox(height: 8), const Text('Location refreshes every 5 seconds. Map view requires Google Maps keys.', style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 8), const Text('Driver position refreshes every 5 seconds. Google Maps API key configuration is required to display the map.', style: TextStyle(fontSize: 12)),
       ]))),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
