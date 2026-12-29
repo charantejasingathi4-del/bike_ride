@@ -5,6 +5,8 @@ import 'ride_service.dart';
 import 'driver_onboarding_page.dart';
 import 'location_search_field.dart';
 import 'driver_ride_feed_page.dart';
+import 'rider_ride_tracking_page.dart';
+import 'rydgo_function_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,15 +53,15 @@ class _RoleHomePageState extends State<RoleHomePage> {
     }
     setState(() => bookingBusy = true);
     try {
-      final user = await RydgoBackend.account.get();
-      final rideId = await RydgoRideService().requestRide(
-        riderUserId: user.$id,
-        pickup: pickup.text,
-        destination: destination.text,
+      final result = await RydgoFunctionService.requestRide(
+        pickup: pickup.text.trim(),
+        destination: destination.text.trim(),
         vehicleType: vehicle.toLowerCase(),
       );
+      final rideId = '${result['rideId'] ?? ''}';
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ride request created: $rideId. Driver matching is not active yet.')));
+      if (rideId.isEmpty) throw Exception('Ride request was not confirmed by the server.');
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => RiderRideTrackingPage(rideId: rideId)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ride request could not be saved. Backend permissions or connection need configuration.')));
