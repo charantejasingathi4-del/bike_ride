@@ -20,6 +20,8 @@ jobs:
         run: flutter --version
       - name: Generate missing Flutter platform projects
         run: flutter create --platforms=android,ios --org com.rydgo .
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Set Android compile SDK
         shell: bash
         run: |
