@@ -21,12 +21,26 @@ jobs:
       - name: Generate missing Flutter platform projects
         run: flutter create --platforms=android,ios --org com.rydgo .
       - name: Set Android compile SDK
+        shell: bash
         run: |
-          if [ -f android/app/build.gradle ]; then
-            sed -i -E 's/compileSdkVersion[[:space:]]+flutter.compileSdkVersion/compileSdkVersion 36/; s/compileSdk[[:space:]]*=[[:space:]]*flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle
-          elif [ -f android/app/build.gradle.kts ]; then
-            sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]
+          found = False
+          for path in candidates:
+              if path.exists():
+                  source = path.read_text()
+                  updated = source.replace("flutter.compileSdkVersion", "36")
+                  if updated != source:
+                      path.write_text(updated)
+                      found = True
+                  for line in updated.splitlines():
+                      if "compileSdk" in line:
+                          print(f"{path}: {line.strip()}")
+          if not found:
+              raise SystemExit("Could not find flutter.compileSdkVersion in generated Android Gradle files")
+          PY
+          yes | sdkmanager "platforms;android-36"
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
