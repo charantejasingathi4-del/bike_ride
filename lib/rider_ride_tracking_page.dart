@@ -86,7 +86,7 @@ class _RiderRideTrackingPageState extends State<RiderRideTrackingPage> {
             ),
           ),
           const SizedBox(height: 8),
-          Text('GPS accuracy: ${gps['accuracy']} m'),
+          Text('GPS accuracy: ${gps?['accuracy'] ?? '—'} m'),
           Text('Last update: ${_ride['locationUpdatedAt']}'),
         ],
         const SizedBox(height: 8), const Text('Driver position refreshes every 5 seconds. Google Maps API key configuration is required to display the map.', style: TextStyle(fontSize: 12)),
