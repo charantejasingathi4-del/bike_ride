@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
 import 'auth_page.dart';
-import 'ride_service.dart';
 import 'driver_onboarding_page.dart';
 import 'location_search_field.dart';
 import 'driver_ride_feed_page.dart';
