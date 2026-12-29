@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  appwrite: ^17.0.0
+  appwrite: ^18.0.0
   file_picker: ^8.1.7
 
 dev_dependencies:
