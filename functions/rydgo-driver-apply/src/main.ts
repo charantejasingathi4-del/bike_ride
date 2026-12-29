@@ -17,6 +17,35 @@ export default async ({ req, res, log, error }: any) => {
     const db = new TablesDB(client);
     const body = (req.bodyJson ?? {}) as Payload;
 
+    if (body.action === "ride_request") {
+      const pickup = String((body as any).pickup ?? "").trim();
+      const destination = String((body as any).destination ?? "").trim();
+      const vehicleType = String((body as any).vehicleType ?? "").trim().toLowerCase();
+      if (pickup.length < 2 || pickup.length > 255 || destination.length < 2 || destination.length > 255) {
+        return res.json({ ok: false, message: "Enter valid pickup and destination locations." }, 400);
+      }
+      if (!["bike", "auto", "cab", "pool", "ev"].includes(vehicleType)) {
+        return res.json({ ok: false, message: "Unsupported vehicle type." }, 400);
+      }
+      const now = new Date().toISOString();
+      const ride = await db.createRow({
+        databaseId: "rydgo_main",
+        tableId: "rides",
+        rowId: ID.unique(),
+        data: {
+          rider_user_id: user.$id,
+          pickup_label: pickup,
+          drop_label: destination,
+          vehicle_type: vehicleType,
+          status: "requested",
+          created_at: now,
+          requested_at: now
+        }
+      });
+      log("Ride request created for rider " + user.$id + " (" + ride.$id + ")");
+      return res.json({ ok: true, rideId: ride.$id, status: "requested", message: "Ride request saved. Driver matching is not active yet." });
+    }
+
     if (body.action === "admin_list" || body.action === "admin_review") {
       const owners = (process.env.OWNER_USER_IDS ?? "").split(",").map(x => x.trim()).filter(Boolean);
       if (!owners.includes(user.$id)) return res.json({ ok: false, message: "Owner access denied." }, 403);
