@@ -160,7 +160,8 @@ class _AuthPageState extends State<AuthPage> {
             ),
             const SizedBox(height: 16),
             if (_register) ...[
-              TextField(controller: _name, textCapitalization: TextCapitalization.words,
+              TextField(controller: _name, keyboardType: TextInputType.name,
+                textCapitalization: TextCapitalization.words, autocorrect: false,
                 decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
               const SizedBox(height: 12),
             ],
@@ -199,7 +200,10 @@ class _AuthPageState extends State<AuthPage> {
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(_error!, style: TextStyle(
+              color: _error!.toLowerCase().contains('phone otp limit')
+                  ? Colors.deepOrange.shade800 : Colors.red,
+            )),
           ],
           const SizedBox(height: 18),
           FilledButton(
