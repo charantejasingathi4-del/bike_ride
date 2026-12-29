@@ -14,12 +14,6 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
   String? _error;
   List<Map<String, dynamic>> _rides = const [];
 
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
   Future<void> _setOnline(bool value) async {
     setState(() { _loading = true; _error = null; });
     try {
@@ -36,9 +30,7 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
   }
 
   Future<void> _refresh() async {
-    if (!_online && mounted) {
-      // The server independently enforces approved + online driver access.
-    }
+    if (!_online) return;
     setState(() { _loading = true; _error = null; });
     try {
       final rides = await RydgoFunctionService.availableDriverRides();
