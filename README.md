@@ -1,14 +1,14 @@
 # RYDGO Mobile
 
-Flutter starter for the RYDGO rider and driver platform (Android + iOS).
+RYDGO is a Flutter Android/iOS application backed by Appwrite Cloud.
 
 ## Status
 
-This repository contains the initial Flutter application scaffold and Appwrite client configuration. It is not a production ride-hailing app yet. Authentication, secure database permissions, dispatch, live GPS, payments, safety escalation and store release still require implementation and testing.
+Current engineering status: Flutter analysis and the widget test have passed in CI. Android API 36 build compatibility is being fixed; APK artifact is not yet verified. Email/password auth and profile/driver application functions are implemented in source, but live account tests, database row access policies, dispatch, GPS tracking, payments, SOS operations and store releases are not production-ready. Do not accept real bookings.
 
 ## Appwrite project
 - Project ID: `rydgo`
-- Endpoint: `https://cloud.appwrite.io/v1`
+- Endpoint: `https://sgp.cloud.appwrite.io/v1`
 - Database ID: `rydgo_main`
 - Android application ID: `com.rydgo.app`
 - iOS bundle identifier: `com.rydgo.app`
