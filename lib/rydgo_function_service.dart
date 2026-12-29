@@ -47,6 +47,33 @@ class RydgoFunctionService {
     );
   }
 
+  static Future<Map<String, dynamic>> setDriverOnline(bool online) async {
+    return _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': online ? 'driver_set_online' : 'driver_set_offline'},
+    );
+  }
+
+  static Future<List<Map<String, dynamic>>> availableDriverRides() async {
+    final result = await _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': 'driver_available_rides'},
+    );
+    final rows = result['rides'];
+    if (rows is! List) return <Map<String, dynamic>>[];
+    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  static Future<Map<String, dynamic>> updateRideStatus({
+    required String rideId,
+    required String status,
+  }) async {
+    return _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': 'ride_status_update', 'rideId': rideId, 'status': status},
+    );
+  }
+
   static Future<Map<String, dynamic>> listDriverApplications() async {
     return _execute(
       functionId: 'rydgo-driver-apply',
