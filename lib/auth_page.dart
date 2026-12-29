@@ -44,12 +44,12 @@ class _AuthPageState extends State<AuthPage> {
       return;
     }
     if (_channel == _AuthChannel.phone &&
-        !RegExp(r'^\\+91[6-9][0-9]{9}$').hasMatch(_identifier)) {
+        !RegExp(r'^\+91[6-9][0-9]{9}$').hasMatch(_identifier)) {
       setState(() => _error = 'Enter a valid 10-digit Indian mobile number.');
       return;
     }
     if (_channel == _AuthChannel.email &&
-        !RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(_identifier)) {
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(_identifier)) {
       setState(() => _error = 'Enter a valid email address.');
       return;
     }
