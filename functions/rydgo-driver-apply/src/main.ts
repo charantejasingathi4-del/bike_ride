@@ -64,6 +64,37 @@ export default async ({ req, res, log, error }: any) => {
       return res.json({ ok: true, locationUpdatedAt: now });
     }
 
+    if (body.action === "rider_ride_tracking") {
+      const rideId = String((body as any).rideId ?? "").trim();
+      if (!rideId) return res.json({ ok: false, message: "Ride ID is required." }, 400);
+      const ride = await db.getRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId });
+      if (ride.rider_user_id !== user.$id) return res.json({ ok: false, message: "You cannot view this ride." }, 403);
+      let driverLocation: Record<string, unknown> | null = null;
+      let locationUpdatedAt: string | null = null;
+      if (ride.driver_user_id) {
+        const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: String(ride.driver_user_id) });
+        if (driver.last_location_json && driver.location_updated_at) {
+          const ageMs = Date.now() - new Date(String(driver.location_updated_at)).getTime();
+          if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 120000) {
+            try { driverLocation = JSON.parse(String(driver.last_location_json)); locationUpdatedAt = String(driver.location_updated_at); } catch { driverLocation = null; }
+          }
+        }
+      }
+      return res.json({
+        ok: true,
+        ride: {
+          rideId: ride.$id,
+          status: ride.status,
+          pickup: ride.pickup_label,
+          destination: ride.drop_label,
+          vehicleType: ride.vehicle_type,
+          driverAssigned: Boolean(ride.driver_user_id),
+          driverLocation,
+          locationUpdatedAt
+        }
+      });
+    }
+
     if (body.action === "driver_available_rides") {
       const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
       if (driver.verification_status !== "approved" || driver.is_online !== true) {
