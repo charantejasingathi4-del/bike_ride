@@ -39,6 +39,11 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
         if (mounted) setState(() { _rides = const []; _activeRides = const []; _locationStatus = 'Location sharing is off'; });
       }
     } catch (e) {
+      if (value) {
+        await _stopLocationSharing();
+        try { await RydgoFunctionService.setDriverOnline(false); } catch (_) {}
+        if (mounted) setState(() => _online = false);
+      }
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -69,7 +74,7 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
           latitude: position.latitude,
           longitude: position.longitude,
           accuracy: position.accuracy,
-          heading: position.heading.isFinite ? position.heading.clamp(0, 359.9) : 0,
+          heading: position.heading.isFinite ? position.heading.clamp(0, 359.9).toDouble() : 0.0,
           speed: position.speed.isFinite ? position.speed : 0,
         );
         if (mounted) setState(() => _locationStatus = 'Live location sharing active');
