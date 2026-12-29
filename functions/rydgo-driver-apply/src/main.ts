@@ -25,8 +25,8 @@ export default async ({ req, res, log, error }: any) => {
         const rows = await db.listRows({ databaseId: "rydgo_main", tableId: "driver_profiles", queries: [Query.equal("verification_status", ["pending"]), Query.limit(100)] });
         const applications = await Promise.all(rows.rows.map(async (row: any) => {
           const vehicles = await db.listRows({ databaseId: "rydgo_main", tableId: "vehicles", queries: [Query.equal("driver_user_id", [row.user_id]), Query.limit(1)] });
-          const vehicle = vehicles.rows[0] ?? {};
-          return { userId: row.user_id, verification_status: row.verification_status, vehicle_type: vehicle.vehicle_type, registration_number: vehicle.registration_number, model: vehicle.model };
+          const vehicle = (vehicles.rows[0] ?? {}) as Record<string, unknown>;
+          return { userId: row.user_id, verification_status: row.verification_status, vehicle_type: vehicle["vehicle_type"], registration_number: vehicle["registration_number"], model: vehicle["model"] };
         }));
         return res.json({ ok: true, applications });
       }
