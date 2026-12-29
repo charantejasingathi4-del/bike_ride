@@ -35,6 +35,24 @@ jobs:
                   source = source.replace("<application", permission + "\n    <application", 1)
           path.write_text(source)
           PY
+      - name: Configure Android Google Maps API key
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text()
+          key = os.environ.get("MAPS_API_KEY", "").strip() or "YOUR_GOOGLE_MAPS_API_KEY"
+          tag = '<meta-data android:name="com.google.android.geo.API_KEY" android:value="' + key + '"/>'
+          if "com.google.android.geo.API_KEY" in source:
+              import re
+              source = re.sub(r'<meta-data android:name="com\\.google\\.android\\.geo\\.API_KEY"[^>]*/>', tag, source)
+          else:
+              source = source.replace("</application>", "        " + tag + "\\n    </application>", 1)
+          path.write_text(source)
+          PY
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -70,6 +88,35 @@ jobs:
           if key not in source:
               source = source.replace('</dict>', key + '\\n    <string>RYDGO shares your location with the driver service only while you are online.</string>\\n</dict>', 1)
           path.write_text(source)
+          PY
+      - name: Configure iOS Google Maps API key
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          key = os.environ.get("MAPS_API_KEY", "").strip() or "YOUR_GOOGLE_MAPS_API_KEY"
+          plist = Path("ios/Runner/Info.plist")
+          source = plist.read_text()
+          entry = '<key>GMSApiKey</key>\\n    <string>' + key + '</string>'
+          if "<key>GMSApiKey</key>" in source:
+              import re
+              source = re.sub(r'<key>GMSApiKey</key>\\s*<string>.*?</string>', entry, source, count=1)
+          else:
+              source = source.replace("</dict>", entry + "\\n</dict>", 1)
+          plist.write_text(source)
+          app_delegate = Path("ios/Runner/AppDelegate.swift")
+          if app_delegate.exists():
+              swift = app_delegate.read_text()
+              if "import GoogleMaps" not in swift:
+                  swift = swift.replace("import Flutter", "import Flutter\\nimport GoogleMaps", 1)
+              call = '    GMSServices.provideAPIKey(Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String ?? "")\\n'
+              if "GMSServices.provideAPIKey" not in swift:
+                  swift = swift.replace("  override func application(", "  override func application(", 1)
+                  marker = "    GeneratedPluginRegistrant.register(with: self)"
+                  swift = swift.replace(marker, call + marker, 1)
+              app_delegate.write_text(swift)
           PY
       - name: Install dependencies
         run: flutter pub get
