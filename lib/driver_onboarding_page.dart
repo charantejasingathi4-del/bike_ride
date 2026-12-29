@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
 import 'driver_documents_page.dart';
 import 'driver_application_status_page.dart';
+import 'rydgo_function_service.dart';
 
 class DriverOnboardingPage extends StatefulWidget {
   const DriverOnboardingPage({super.key});
@@ -16,6 +17,7 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
   String _vehicleType = 'bike';
   bool _busy = false;
   String? _message;
+  bool _success = false;
 
   @override
   void dispose() {
@@ -25,44 +27,27 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
   }
 
   Future<void> _submit() async {
-    if (_vehicleNumber.text.trim().isEmpty) {
-      setState(() => _message = 'Enter your vehicle registration number.');
+    final registration = _vehicleNumber.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9 -]{5,24}$').hasMatch(registration)) {
+      setState(() { _message = 'Enter a valid vehicle registration number.'; _success = false; });
       return;
     }
-    setState(() { _busy = true; _message = null; });
+    setState(() { _busy = true; _message = null; _success = false; });
     try {
-      final user = await RydgoBackend.account.get();
-      await RydgoBackend.tables.createRow(
-        databaseId: RydgoBackend.databaseId,
-        tableId: 'driver_profiles',
-        rowId: user.$id,
-        data: {
-          'user_id': user.$id,
-          'verification_status': 'pending',
-          'is_online': false,
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-        },
-      );
-      await RydgoBackend.tables.createRow(
-        databaseId: RydgoBackend.databaseId,
-        tableId: 'vehicles',
-        rowId: ID.unique(),
-        data: {
-          'driver_user_id': user.$id,
-          'vehicle_type': _vehicleType,
-          'registration_number': _vehicleNumber.text.trim().toUpperCase(),
-          'model': _model.text.trim(),
-          'verification_status': 'pending',
-        },
+      await RydgoBackend.account.get();
+      final result = await RydgoFunctionService.submitDriverApplication(
+        vehicleType: _vehicleType,
+        registrationNumber: registration,
+        model: _model.text.trim(),
       );
       if (!mounted) return;
-      setState(() => _message = 'Application submitted. Your driver account is pending verification. Do not accept rides until approved.');
+      setState(() { _message = result['message']?.toString() ?? 'Application submitted for review.'; _success = true; });
     } on AppwriteException catch (e) {
       if (!mounted) return;
-      setState(() => _message = e.message ?? 'Submission failed. Check Appwrite table permissions and required fields.');
-    } catch (_) {
+      setState(() => _message = e.message ?? 'Submission failed. Please try again.');
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _message = 'Could not submit. Check your connection and backend permissions.');
+      setState(() => _message = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,7 +61,7 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
       const SizedBox(height: 12),
       const Text('Apply to drive with RYDGO', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
-      const Text('Submit your vehicle details for review. This form does not verify identity or documents. Admin approval is required before driving.'),
+      const Text('Submit your vehicle details for review. Identity and document checks are separate. You cannot accept rides until approval.'),
       const SizedBox(height: 20),
       DropdownButtonFormField<String>(
         value: _vehicleType,
@@ -114,7 +99,7 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
       ),
       if (_message != null) ...[
         const SizedBox(height: 14),
-        Text(_message!, style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text(_message!, style: TextStyle(fontWeight: FontWeight.w600, color: _success ? Colors.green : Theme.of(context).colorScheme.error)),
       ],
     ]),
   );
