@@ -32,7 +32,7 @@ jobs:
           ]
           for permission in permissions:
               if permission not in source:
-                  source = source.replace("<application", permission + "\\n    <application", 1)
+                  source = source.replace("<application", permission + "\n    <application", 1)
           path.write_text(source)
           PY
       - name: Set up Android SDK
@@ -97,6 +97,17 @@ jobs:
           cache: true
       - name: Generate iOS platform project
         run: flutter create --platforms=ios --org com.rydgo .
+      - name: Configure iOS location permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("ios/Runner/Info.plist")
+          source = path.read_text()
+          key = '<key>NSLocationWhenInUseUsageDescription</key>'
+          if key not in source:
+              source = source.replace('</dict>', key + '\n    <string>RYDGO shares your location with the driver service only while you are online.</string>\n</dict>', 1)
+          path.write_text(source)
+          PY
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
