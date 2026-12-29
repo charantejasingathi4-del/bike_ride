@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
 import 'auth_page.dart';
+import 'ride_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,31 @@ class _RoleHomePageState extends State<RoleHomePage> {
   String language = 'English';
   String role = 'Rider';
   String vehicle = 'Bike';
+  bool bookingBusy = false;
+
+  Future<void> _requestRide() async {
+    if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter pickup and destination first.')));
+      return;
+    }
+    setState(() => bookingBusy = true);
+    try {
+      final user = await RydgoBackend.account.get();
+      final rideId = await RydgoRideService().requestRide(
+        riderUserId: user.$id,
+        pickup: pickup.text,
+        destination: destination.text,
+        vehicleType: vehicle.toLowerCase(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ride request created: $rideId. Driver matching is not active yet.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ride request could not be saved. Backend permissions or connection need configuration.')));
+    } finally {
+      if (mounted) setState(() => bookingBusy = false);
+    }
+  }
   final pickup = TextEditingController();
   final destination = TextEditingController();
 
@@ -109,8 +135,8 @@ class _RoleHomePageState extends State<RoleHomePage> {
               ]),
               Card(child: ListTile(leading: const Icon(Icons.currency_rupee), title: const Text('Indicative starting fare'), subtitle: const Text('Demo estimate only; final pricing is not connected.'), trailing: Text('₹$fare+', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)))),
               FilledButton.icon(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Demo only: live booking is not enabled yet.'))),
-                icon: const Icon(Icons.search), label: const Text('Find a ride'),
+                onPressed: bookingBusy ? null : _requestRide,
+                icon: bookingBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search), label: Text(bookingBusy ? 'Sending request...' : 'Request a ride'),
               ),
             ] else ...[
               const Text('Driver workspace', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -128,7 +154,7 @@ class _RoleHomePageState extends State<RoleHomePage> {
               _FeatureChip(icon: Icons.card_membership, label: 'Travel passes'),
             ]),
             const SizedBox(height: 18),
-            const Text('Prototype build • Not for real-world ride bookings', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
+            const Text('Development build • Driver matching and payments are not enabled', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
           ],
         ),
       ),
