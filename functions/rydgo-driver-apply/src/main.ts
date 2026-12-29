@@ -1,4 +1,4 @@
-import { Account, Client, ID, Query, TablesDB } from "node-appwrite";
+import { Account, Client, ID, Query, Databases } from "node-appwrite";
 
 type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string };
 
@@ -14,7 +14,7 @@ export default async ({ req, res, log, error }: any) => {
     const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
     const account = new Account(new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt));
     const user = await account.get();
-    const db = new TablesDB(client);
+    const db = new Databases(client);
     const body = (req.bodyJson ?? {}) as Payload;
 
     if (body.action === "admin_list" || body.action === "admin_review") {
