@@ -23,6 +23,15 @@ export default async ({ req, res, log, error }: any) => {
         return res.json({ ok: false, message: "Only approved drivers can go online." }, 403);
       }
       const online = body.action === "driver_set_online";
+      if (!online) {
+        const activeRides = await db.listRows({
+          databaseId: "rydgo_main", tableId: "rides",
+          queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("status", ["accepted", "started"]), Query.limit(1)]
+        });
+        if (activeRides.total > 0) {
+          return res.json({ ok: false, message: "Finish your active ride before going offline." }, 409);
+        }
+      }
       const now = new Date().toISOString();
       await db.updateRow({
         databaseId: "rydgo_main",
