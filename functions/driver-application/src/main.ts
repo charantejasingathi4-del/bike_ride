@@ -15,7 +15,7 @@ export default async ({ req, res, error, log }: any) => {
 
     const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
     const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
-    const apiKey = process.env.RYDGO_SERVER_API_KEY;
+    const apiKey = process.env.APPWRITE_FUNCTION_API_KEY;
     const databaseId = process.env.RYDGO_DATABASE_ID || "rydgo_main";
     if (!endpoint || !projectId || !apiKey) {
       error("Missing required server configuration");
