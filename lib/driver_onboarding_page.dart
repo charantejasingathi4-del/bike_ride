@@ -64,7 +64,7 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
       const Text('Submit your vehicle details for review. Identity and document checks are separate. You cannot accept rides until approval.'),
       const SizedBox(height: 20),
       DropdownButtonFormField<String>(
-        value: _vehicleType,
+        initialValue: _vehicleType,
         decoration: const InputDecoration(labelText: 'Vehicle type', border: OutlineInputBorder()),
         items: const [
           DropdownMenuItem(value: 'bike', child: Text('Bike')),
