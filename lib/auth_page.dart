@@ -170,9 +170,23 @@ class _AuthPageState extends State<AuthPage> {
                 decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 ',
                   border: OutlineInputBorder(), counterText: '')),
             if (_channel == _AuthChannel.email)
-              TextField(controller: _email, keyboardType: TextInputType.emailAddress,
+              TextField(
+                key: const ValueKey('rydgo-email-input'),
+                controller: _email,
+                // Force the standard alphabet keyboard on Android devices where
+                // the emailAddress input type is incorrectly opening a numeric layout.
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.none,
+                textInputAction: TextInputAction.done,
+                autocorrect: false,
+                enableSuggestions: false,
                 autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(labelText: 'Email address', border: OutlineInputBorder())),
+                decoration: const InputDecoration(
+                  labelText: 'Email address',
+                  hintText: 'name@example.com',
+                  border: OutlineInputBorder(),
+                ),
+              ),
           ] else ...[
             Text(_notice ?? 'Enter the OTP sent to you.'),
             const SizedBox(height: 14),
