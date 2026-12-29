@@ -64,6 +64,47 @@ export default async ({ req, res, log, error }: any) => {
       return res.json({ ok: true, locationUpdatedAt: now });
     }
 
+    if (body.action === "ride_status_update") {
+      const rideId = String((body as any).rideId ?? "").trim();
+      const nextStatus = String((body as any).status ?? "").trim().toLowerCase();
+      if (!rideId || !["accepted", "started", "completed", "cancelled"].includes(nextStatus)) {
+        return res.json({ ok: false, message: "Invalid ride status update." }, 400);
+      }
+      const ride = await db.getRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId });
+      const now = new Date().toISOString();
+      const riderOwnsRide = ride.rider_user_id === user.$id;
+      const assignedDriver = ride.driver_user_id === user.$id;
+      let patch: Record<string, unknown> = {};
+      if (nextStatus === "cancelled") {
+        if (!riderOwnsRide || ride.status !== "requested") {
+          return res.json({ ok: false, message: "Only the rider can cancel a ride before driver acceptance." }, 403);
+        }
+        patch = { status: "cancelled" };
+      } else {
+        if (nextStatus === "accepted") {
+          const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+          if (driver.verification_status !== "approved" || driver.is_online !== true || ride.status !== "requested" || ride.driver_user_id) {
+            return res.json({ ok: false, message: "Only an approved online driver can accept an unassigned requested ride." }, 403);
+          }
+          patch = { status: "accepted", driver_user_id: user.$id, accepted_at: now };
+        } else {
+          if (!assignedDriver || (nextStatus === "started" && ride.status !== "accepted") ||
+              (nextStatus === "completed" && ride.status !== "started")) {
+            return res.json({ ok: false, message: "Ride is not assigned to you or the status transition is invalid." }, 403);
+          }
+          patch = nextStatus === "started" ? { status: "started", started_at: now } : { status: "completed", completed_at: now };
+        }
+      }
+      const updated = await db.updateRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId, data: patch });
+      await db.createRow({
+        databaseId: "rydgo_main", tableId: "ride_events", rowId: ID.unique(),
+        data: { ride_id: rideId, actor_user_id: user.$id, event_type: nextStatus, details: JSON.stringify({ previousStatus: ride.status, nextStatus }), created_at: now },
+        permissions: [Permission.read(Role.user(ride.rider_user_id)), ...(ride.driver_user_id ? [Permission.read(Role.user(ride.driver_user_id))] : [])]
+      });
+      log("Ride " + rideId + " transitioned to " + nextStatus + " by " + user.$id);
+      return res.json({ ok: true, rideId: updated.$id, status: nextStatus });
+    }
+
     if (body.action === "ride_request") {
       const pickup = String((body as any).pickup ?? "").trim();
       const destination = String((body as any).destination ?? "").trim();
