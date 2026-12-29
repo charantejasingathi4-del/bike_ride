@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
 import 'auth_page.dart';
 import 'ride_service.dart';
+import 'driver_onboarding_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -141,7 +142,7 @@ class _RoleHomePageState extends State<RoleHomePage> {
             ] else ...[
               const Text('Driver workspace', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
-              const Card(child: ListTile(leading: Icon(Icons.verified_user_outlined), title: Text('Driver onboarding'), subtitle: Text('Profile, vehicle documents and verification will be connected in the next phase.'))),
+              Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined), title: const Text('Driver onboarding'), subtitle: const Text('Submit vehicle details for manual review.'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverOnboardingPage())))),
               const Card(child: ListTile(leading: Icon(Icons.toggle_on_outlined), title: Text('Go online'), subtitle: Text('Live driver availability is not enabled yet.'))),
             ],
             const SizedBox(height: 16),
