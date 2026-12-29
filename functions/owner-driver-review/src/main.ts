@@ -1,4 +1,4 @@
-import { Client, Account, TablesDB } from "node-appwrite";
+import { Client, Account, TablesDB, Query } from "node-appwrite";
 
 type Body = { action?: string; driverUserId?: string; decision?: string; note?: string };
 
@@ -29,9 +29,7 @@ export default async ({ req, res, error, log }: any) => {
       const drivers = await Promise.all(result.rows.map(async (driver: any) => {
         let vehicle = null;
         try {
-          const vehicles = await tables.listRows({ databaseId, tableId: "vehicles", queries: [
-            `equal("driver_user_id", ["${driver.user_id}"])`
-          ]});
+          const vehicles = await tables.listRows({ databaseId, tableId: "vehicles", queries: [Query.equal("driver_user_id", driver.user_id)]});
           vehicle = vehicles.rows[0] ?? null;
         } catch { /* Keep the driver row visible even if vehicle lookup fails. */ }
         return { driver, vehicle };
@@ -53,11 +51,15 @@ export default async ({ req, res, error, log }: any) => {
       data: {
         verification_status: decision,
         is_online: false,
-        review_note: (body.note || "").trim().slice(0, 500),
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: user.$id,
       },
     });
+    const vehicles = await tables.listRows({ databaseId, tableId: "vehicles", queries: [Query.equal("driver_user_id", driverUserId)] });
+    for (const vehicle of vehicles.rows) {
+      await tables.updateRow({ databaseId, tableId: "vehicles", rowId: vehicle.$id, data: { verification_status: decision } });
+    }
+    if (decision === "approved") {
+      await tables.updateRow({ databaseId, tableId: "profiles", rowId: driverUserId, data: { role: "driver" } });
+    }
     log(`Driver application ${decision}: ${driverUserId}`);
     return res.json({ ok: true, status: decision });
   } catch (e: any) {
