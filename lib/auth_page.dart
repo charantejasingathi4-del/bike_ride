@@ -97,6 +97,13 @@ class _AuthPageState extends State<AuthPage> {
     }
     setState(() { _busy = true; _error = null; });
     try {
+      // Appwrite permits one active session per client. Clear a stale session
+      // before exchanging the OTP; 401 means no current session exists.
+      try {
+        await RydgoBackend.account.deleteSession(sessionId: 'current');
+      } on AppwriteException catch (sessionError) {
+        if (sessionError.code != 401) rethrow;
+      }
       await RydgoBackend.account.createSession(userId: _tokenUserId!, secret: code);
       if (_register && _name.text.trim().isNotEmpty) {
         await RydgoBackend.account.updateName(name: _name.text.trim());
