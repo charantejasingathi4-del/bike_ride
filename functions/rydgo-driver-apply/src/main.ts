@@ -95,6 +95,19 @@ export default async ({ req, res, log, error }: any) => {
       });
     }
 
+    if (body.action === "driver_my_active_rides") {
+      const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+      if (driver.verification_status !== "approved") return res.json({ ok: false, message: "Only approved drivers can view assigned rides." }, 403);
+      const active = await db.listRows({
+        databaseId: "rydgo_main", tableId: "rides",
+        queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("status", ["accepted", "started"]), Query.orderDesc("accepted_at"), Query.limit(30)]
+      });
+      return res.json({ ok: true, rides: active.rows.map((ride: any) => ({
+        rideId: ride.$id, pickup: ride.pickup_label, destination: ride.drop_label,
+        vehicleType: ride.vehicle_type, status: ride.status
+      })) });
+    }
+
     if (body.action === "driver_available_rides") {
       const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
       if (driver.verification_status !== "approved" || driver.is_online !== true) {
