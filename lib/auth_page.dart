@@ -4,6 +4,8 @@ import 'appwrite_config.dart';
 import 'main.dart';
 import 'rydgo_function_service.dart';
 
+enum _AuthChannel { phone, email }
+
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
   @override
@@ -13,34 +15,83 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _phone = TextEditingController();
+  final _otp = TextEditingController();
+  _AuthChannel _channel = _AuthChannel.phone;
   bool _register = false;
+  bool _otpSent = false;
   bool _busy = false;
+  String? _tokenId;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
-    _name.dispose(); _email.dispose(); _password.dispose(); super.dispose();
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _otp.dispose();
+    super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_email.text.trim().isEmpty || _password.text.length < 8 ||
-        (_register && _name.text.trim().isEmpty)) {
-      setState(() => _error = 'Enter all required fields. Password must be at least 8 characters.');
+  String get _identifier => _channel == _AuthChannel.phone
+      ? '+91${_phone.text.trim().replaceAll(RegExp(r'[^0-9]'), '')}'
+      : _email.text.trim().toLowerCase();
+
+  Future<void> _sendOtp() async {
+    if (_register && _name.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your full name.');
+      return;
+    }
+    if (_channel == _AuthChannel.phone &&
+        !RegExp(r'^\\+91[6-9][0-9]{9}$').hasMatch(_identifier)) {
+      setState(() => _error = 'Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (_channel == _AuthChannel.email &&
+        !RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(_identifier)) {
+      setState(() => _error = 'Enter a valid email address.');
+      return;
+    }
+
+    setState(() { _busy = true; _error = null; _notice = null; });
+    try {
+      final userId = ID.unique();
+      final token = _channel == _AuthChannel.phone
+          ? await RydgoBackend.account.createPhoneToken(
+              userId: userId, phone: _identifier)
+          : await RydgoBackend.account.createEmailToken(
+              userId: userId, email: _identifier);
+      if (!mounted) return;
+      setState(() {
+        _tokenId = token.$id;
+        _otpSent = true;
+        _notice = _channel == _AuthChannel.phone
+            ? 'Enter the verification code sent by SMS to $_identifier.'
+            : 'Enter the verification code sent to $_identifier.';
+      });
+    } on AppwriteException catch (err) {
+      if (mounted) setState(() => _error =
+          '${err.message ?? 'Could not send OTP.'} Check Appwrite Auth settings and delivery provider.');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not send OTP. Check your connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final code = _otp.text.trim();
+    if (_tokenId == null || !RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _error = 'Enter the 6-digit OTP.');
       return;
     }
     setState(() { _busy = true; _error = null; });
     try {
-      if (_register) {
-        await RydgoBackend.account.create(
-          userId: ID.unique(), email: _email.text.trim(),
-          password: _password.text, name: _name.text.trim(),
-        );
+      await RydgoBackend.account.createSession(tokenId: _tokenId!, secret: code);
+      if (_register && _name.text.trim().isNotEmpty) {
+        await RydgoBackend.account.updateName(name: _name.text.trim());
       }
-      await RydgoBackend.account.createEmailPasswordSession(
-        email: _email.text.trim(), password: _password.text,
-      );
-      // Create or verify the rider profile on the trusted backend after login.
       await RydgoFunctionService.provisionProfile(
         fullName: _register ? _name.text.trim() : '',
       );
@@ -49,12 +100,23 @@ class _AuthPageState extends State<AuthPage> {
         MaterialPageRoute(builder: (_) => const RoleHomePage()),
       );
     } on AppwriteException catch (err) {
-      setState(() => _error = err.message ?? 'Authentication failed. Code: ' + (err.code?.toString() ?? 'unknown'));
+      if (mounted) setState(() => _error = err.message ?? 'OTP verification failed. Try again.');
     } catch (_) {
-      setState(() => _error = 'Could not connect. Check your internet and try again.');
+      if (mounted) setState(() => _error = 'Could not verify OTP. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _changeChannel(_AuthChannel channel) {
+    setState(() {
+      _channel = channel;
+      _otpSent = false;
+      _tokenId = null;
+      _otp.clear();
+      _error = null;
+      _notice = null;
+    });
   }
 
   @override
@@ -68,32 +130,62 @@ class _AuthPageState extends State<AuthPage> {
           const Text('RYDGO', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          Text(_register ? 'Create your account' : 'Welcome back',
+          Text(_register ? 'Create your account' : 'Welcome to RYDGO',
             textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 28),
-          if (_register) ...[
-            TextField(controller: _name, textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
-            const SizedBox(height: 12),
+          const SizedBox(height: 24),
+          if (!_otpSent) ...[
+            SegmentedButton<_AuthChannel>(
+              segments: const [
+                ButtonSegment(value: _AuthChannel.phone, label: Text('Phone OTP'), icon: Icon(Icons.sms_outlined)),
+                ButtonSegment(value: _AuthChannel.email, label: Text('Email OTP'), icon: Icon(Icons.email_outlined)),
+              ],
+              selected: {_channel},
+              onSelectionChanged: (v) => _changeChannel(v.first),
+            ),
+            const SizedBox(height: 16),
+            if (_register) ...[
+              TextField(controller: _name, textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+            ],
+            if (_channel == _AuthChannel.phone)
+              TextField(controller: _phone, keyboardType: TextInputType.phone,
+                maxLength: 10, autofillHints: const [AutofillHints.telephoneNumber],
+                decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 ',
+                  border: OutlineInputBorder(), counterText: '')),
+            if (_channel == _AuthChannel.email)
+              TextField(controller: _email, keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(labelText: 'Email address', border: OutlineInputBorder())),
+          ] else ...[
+            Text(_notice ?? 'Enter the OTP sent to you.'),
+            const SizedBox(height: 14),
+            TextField(controller: _otp, keyboardType: TextInputType.number,
+              maxLength: 6, autofillHints: const [AutofillHints.oneTimeCode],
+              decoration: const InputDecoration(labelText: '6-digit OTP', border: OutlineInputBorder(), counterText: '')),
+            TextButton(onPressed: _busy ? null : () => setState(() {
+              _otpSent = false; _tokenId = null; _otp.clear(); _error = null;
+            }), child: const Text('Change contact details')),
           ],
-          TextField(controller: _email, keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
-          const SizedBox(height: 12),
-          TextField(controller: _password, obscureText: true,
-            autofillHints: [_register ? AutofillHints.newPassword : AutofillHints.password],
-            decoration: const InputDecoration(labelText: 'Password (minimum 8 characters)', border: OutlineInputBorder())),
           if (_error != null) ...[
-            const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 12),
+            Text(_error!, style: const TextStyle(color: Colors.red)),
           ],
           const SizedBox(height: 18),
-          FilledButton(onPressed: _busy ? null : _submit,
+          FilledButton(
+            onPressed: _busy ? null : (_otpSent ? _verifyOtp : _sendOtp),
             child: Padding(padding: const EdgeInsets.all(13),
-              child: _busy ? const CircularProgressIndicator() : Text(_register ? 'Create account' : 'Sign in'))),
-          TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }),
+              child: _busy ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(_otpSent ? 'Verify & continue' : 'Send OTP')),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => setState(() {
+              _register = !_register; _otpSent = false; _tokenId = null;
+              _otp.clear(); _error = null; _notice = null;
+            }),
             child: Text(_register ? 'Already registered? Sign in' : 'New to RYDGO? Create an account')),
-          const SizedBox(height: 16),
-          const Text('Email/password authentication. Phone OTP is not enabled.',
+          const SizedBox(height: 14),
+          const Text('Secure sign-in with phone or email one-time password.',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
         ]),
       ),
