@@ -2,6 +2,7 @@ import 'package:appwrite/appwrite.dart';
 import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
 import 'main.dart';
+import 'rydgo_function_service.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -38,6 +39,10 @@ class _AuthPageState extends State<AuthPage> {
       }
       await RydgoBackend.account.createEmailPasswordSession(
         email: _email.text.trim(), password: _password.text,
+      );
+      // Create or verify the rider profile on the trusted backend after login.
+      await RydgoFunctionService.provisionProfile(
+        fullName: _register ? _name.text.trim() : '',
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
