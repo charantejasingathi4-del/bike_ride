@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
+import 'auth_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,7 @@ class RydgoApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7F7FB),
       ),
-      home: const RoleHomePage(),
+      home: const AuthPage(),
     );
   }
 }
