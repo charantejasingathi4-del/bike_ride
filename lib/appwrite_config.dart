@@ -1,8 +1,8 @@
 import 'package:appwrite/appwrite.dart';
 
-/// Public Appwrite project configuration. Never add API keys here.
+/// Public Appwrite configuration only. Never add an API key or server secret here.
 class RydgoBackend {
-  static const endpoint = 'https://cloud.appwrite.io/v1';
+  static const endpoint = 'https://sgp.cloud.appwrite.io/v1';
   static const projectId = 'rydgo';
   static const databaseId = 'rydgo_main';
 
