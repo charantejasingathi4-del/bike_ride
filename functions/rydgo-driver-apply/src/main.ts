@@ -1,0 +1,69 @@
+import { Account, Client, ID, Query, TablesDB } from "node-appwrite";
+
+type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string };
+
+export default async ({ req, res, log, error }: any) => {
+  try {
+    const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
+    const projectId = process.env.APPWRITE_FUNCTION_PROJECT_ID;
+    const apiKey = process.env.APPWRITE_FUNCTION_API_KEY;
+    const jwt = req.headers["x-appwrite-user-jwt"];
+    if (!endpoint || !projectId || !apiKey) return res.json({ ok: false, message: "Function server configuration is incomplete." }, 500);
+    if (!jwt) return res.json({ ok: false, message: "Authentication required." }, 401);
+
+    const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey);
+    const account = new Account(new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt));
+    const user = await account.get();
+    const db = new TablesDB(client);
+    const body = (req.bodyJson ?? {}) as Payload;
+
+    if (body.action === "admin_list" || body.action === "admin_review") {
+      const owners = (process.env.OWNER_USER_IDS ?? "").split(",").map(x => x.trim()).filter(Boolean);
+      if (!owners.includes(user.$id)) return res.json({ ok: false, message: "Owner access denied." }, 403);
+
+      if (body.action === "admin_list") {
+        const rows = await db.listRows({ databaseId: "rydgo_main", tableId: "driver_profiles", queries: [Query.equal("verification_status", ["pending"]), Query.limit(100)] });
+        const applications = await Promise.all(rows.rows.map(async (row: any) => {
+          const vehicles = await db.listRows({ databaseId: "rydgo_main", tableId: "vehicles", queries: [Query.equal("driver_user_id", [row.user_id]), Query.limit(1)] });
+          const vehicle = vehicles.rows[0]?.data ?? {};
+          return { userId: row.user_id, verification_status: row.verification_status, vehicle_type: vehicle.vehicle_type, registration_number: vehicle.registration_number, model: vehicle.model };
+        }));
+        return res.json({ ok: true, applications });
+      }
+
+      const driverUserId = String(body.driverUserId ?? "");
+      const decision = body.decision;
+      if (!driverUserId || !["approved", "rejected"].includes(String(decision))) return res.json({ ok: false, message: "Invalid review request." }, 400);
+      const current = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: driverUserId });
+      if (current.verification_status !== "pending") return res.json({ ok: false, message: "Only pending applications can be reviewed." }, 409);
+      await db.updateRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: driverUserId, data: { verification_status: decision, is_online: false } });
+      const vehicles = await db.listRows({ databaseId: "rydgo_main", tableId: "vehicles", queries: [Query.equal("driver_user_id", [driverUserId]), Query.limit(10)] });
+      for (const vehicle of vehicles.rows) {
+        await db.updateRow({ databaseId: "rydgo_main", tableId: "vehicles", rowId: vehicle.$id, data: { verification_status: decision } });
+      }
+      log("Owner reviewed driver " + driverUserId + ": " + decision);
+      return res.json({ ok: true, message: "Driver application " + decision + "." });
+    }
+
+    const vehicleType = String(body.vehicleType ?? "");
+    const registrationNumber = String(body.registrationNumber ?? "").trim().toUpperCase();
+    const model = String(body.model ?? "").trim();
+    if (!["bike", "auto", "cab", "ev"].includes(vehicleType)) return res.json({ ok: false, message: "Unsupported vehicle type." }, 400);
+    if (!/^[A-Z0-9 -]{5,24}$/.test(registrationNumber)) return res.json({ ok: false, message: "Invalid vehicle registration number." }, 400);
+    if (model.length > 80) return res.json({ ok: false, message: "Vehicle model is too long." }, 400);
+
+    try {
+      await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+      return res.json({ ok: false, message: "A driver application already exists." }, 409);
+    } catch (e: any) {
+      if (e.code !== 404) throw e;
+    }
+    const now = new Date().toISOString();
+    await db.createRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id, data: { user_id: user.$id, verification_status: "pending", is_online: false, created_at: now } });
+    await db.createRow({ databaseId: "rydgo_main", tableId: "vehicles", rowId: ID.unique(), data: { driver_user_id: user.$id, vehicle_type: vehicleType, registration_number: registrationNumber, model, verification_status: "pending" } });
+    return res.json({ ok: true, message: "Driver application submitted for review." });
+  } catch (e: any) {
+    error(e?.stack ?? String(e));
+    return res.json({ ok: false, message: e?.message ?? "Driver workflow failed." }, 500);
+  }
+};
