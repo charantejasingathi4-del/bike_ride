@@ -20,6 +20,21 @@ jobs:
         run: flutter --version
       - name: Generate missing Flutter platform projects
         run: flutter create --platforms=android,ios --org com.rydgo .
+      - name: Configure Android location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text()
+          permissions = [
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+          ]
+          for permission in permissions:
+              if permission not in source:
+                  source = source.replace("<application", permission + "\\n    <application", 1)
+          path.write_text(source)
+          PY
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -44,6 +59,17 @@ jobs:
                           print(f"{path}: {line.strip()}")
           if not found:
               raise SystemExit("Could not find flutter.compileSdkVersion in generated Android Gradle files")
+          PY
+      - name: Configure iOS location permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("ios/Runner/Info.plist")
+          source = path.read_text()
+          key = '<key>NSLocationWhenInUseUsageDescription</key>'
+          if key not in source:
+              source = source.replace('</dict>', key + '\\n    <string>RYDGO shares your location with the driver service only while you are online.</string>\\n</dict>', 1)
+          path.write_text(source)
           PY
       - name: Install dependencies
         run: flutter pub get
