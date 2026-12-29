@@ -1,4 +1,4 @@
-import { Account, Client, TablesDB } from "node-appwrite";
+import { Account, Client, Databases } from "node-appwrite";
 
 export default async ({ req, res, error }: any) => {
   try {
@@ -11,7 +11,7 @@ export default async ({ req, res, error }: any) => {
 
     const account = new Account(new Client().setEndpoint(endpoint).setProject(projectId).setJWT(jwt));
     const user = await account.get();
-    const db = new TablesDB(new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey));
+    const db = new Databases(new Client().setEndpoint(endpoint).setProject(projectId).setKey(apiKey));
     const body = req.bodyJson ?? {};
     const suppliedName = typeof body.fullName === "string" ? body.fullName.trim() : "";
     const fullName = suppliedName || user.name || user.email.split("@")[0];
