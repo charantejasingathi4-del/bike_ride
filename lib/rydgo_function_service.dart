@@ -36,6 +36,35 @@ class RydgoFunctionService {
     return _decode(result.responseBody, result.responseStatusCode);
   }
 
+  static Future<Map<String, dynamic>> listDriverApplications() async {
+    final result = await _functions.createExecution(
+      functionId: 'rydgo-driver-apply',
+      body: jsonEncode({'action': 'admin_list'}),
+      async: false,
+      path: '/',
+      method: 'POST',
+    );
+    return _decode(result.responseBody, result.responseStatusCode);
+  }
+
+  static Future<Map<String, dynamic>> reviewDriverApplication({
+    required String driverUserId,
+    required String decision,
+  }) async {
+    final result = await _functions.createExecution(
+      functionId: 'rydgo-driver-apply',
+      body: jsonEncode({
+        'action': 'admin_review',
+        'driverUserId': driverUserId,
+        'decision': decision,
+      }),
+      async: false,
+      path: '/',
+      method: 'POST',
+    );
+    return _decode(result.responseBody, result.responseStatusCode);
+  }
+
   static Map<String, dynamic> _decode(String body, int statusCode) {
     final decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map<String, dynamic>;
     if (statusCode < 200 || statusCode >= 300 || decoded['ok'] != true) {
