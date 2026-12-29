@@ -31,6 +31,22 @@ class RydgoFunctionService {
     );
   }
 
+  static Future<Map<String, dynamic>> requestRide({
+    required String pickup,
+    required String destination,
+    required String vehicleType,
+  }) async {
+    return _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {
+        'action': 'ride_request',
+        'pickup': pickup,
+        'destination': destination,
+        'vehicleType': vehicleType,
+      },
+    );
+  }
+
   static Future<Map<String, dynamic>> listDriverApplications() async {
     return _execute(
       functionId: 'rydgo-driver-apply',
