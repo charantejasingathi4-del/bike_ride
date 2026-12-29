@@ -1,18 +1,21 @@
 import 'dart:convert';
 import 'package:appwrite/appwrite.dart';
+import 'package:appwrite/enums.dart' as enums;
 import 'appwrite_config.dart';
 
 /// Calls trusted Appwrite Functions using the current user's authenticated session.
 class RydgoFunctionService {
   static final Functions _functions = Functions(RydgoBackend.client);
 
-  static Future<Map<String, dynamic>> provisionProfile({required String fullName}) async {
+  static Future<Map<String, dynamic>> provisionProfile({
+    required String fullName,
+  }) async {
     final result = await _functions.createExecution(
       functionId: 'rydgo-profile-provision',
       body: jsonEncode({'fullName': fullName}),
-      async: false,
+      xasync: false,
       path: '/',
-      method: 'POST',
+      method: enums.ExecutionMethod.pOST,
     );
     return _decode(result.responseBody, result.responseStatusCode);
   }
@@ -29,9 +32,9 @@ class RydgoFunctionService {
         'registrationNumber': registrationNumber,
         'model': model,
       }),
-      async: false,
+      xasync: false,
       path: '/',
-      method: 'POST',
+      method: enums.ExecutionMethod.pOST,
     );
     return _decode(result.responseBody, result.responseStatusCode);
   }
@@ -40,9 +43,9 @@ class RydgoFunctionService {
     final result = await _functions.createExecution(
       functionId: 'rydgo-driver-apply',
       body: jsonEncode({'action': 'admin_list'}),
-      async: false,
+      xasync: false,
       path: '/',
-      method: 'POST',
+      method: enums.ExecutionMethod.pOST,
     );
     return _decode(result.responseBody, result.responseStatusCode);
   }
@@ -58,17 +61,21 @@ class RydgoFunctionService {
         'driverUserId': driverUserId,
         'decision': decision,
       }),
-      async: false,
+      xasync: false,
       path: '/',
-      method: 'POST',
+      method: enums.ExecutionMethod.pOST,
     );
     return _decode(result.responseBody, result.responseStatusCode);
   }
 
   static Map<String, dynamic> _decode(String body, int statusCode) {
-    final decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body) as Map<String, dynamic>;
+    final decoded = body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(body) as Map<String, dynamic>;
     if (statusCode < 200 || statusCode >= 300 || decoded['ok'] != true) {
-      throw Exception(decoded['message'] ?? 'Server request failed ($statusCode)');
+      throw Exception(
+        decoded['message'] ?? 'Server request failed ($statusCode)',
+      );
     }
     return decoded;
   }
