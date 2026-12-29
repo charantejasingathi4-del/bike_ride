@@ -20,6 +20,13 @@ jobs:
         run: flutter --version
       - name: Generate missing Flutter platform projects
         run: flutter create --platforms=android,ios --org com.rydgo .
+      - name: Set Android compile SDK
+        run: |
+          if [ -f android/app/build.gradle ]; then
+            sed -i -E 's/compileSdkVersion[[:space:]]+flutter.compileSdkVersion/compileSdkVersion 36/; s/compileSdk[[:space:]]*=[[:space:]]*flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle
+          elif [ -f android/app/build.gradle.kts ]; then
+            sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
+          fi
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
@@ -28,3 +35,10 @@ jobs:
         run: flutter test
       - name: Build Android debug APK
         run: flutter build apk --debug
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rydgo-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
