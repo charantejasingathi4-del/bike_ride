@@ -146,6 +146,17 @@ export default async ({ req, res, log, error }: any) => {
             return res.json({ ok: false, message: "Only an approved online driver can accept an unassigned requested ride." }, 403);
           }
           patch = { status: "accepted", driver_user_id: user.$id, accepted_at: now };
+          // A deterministic event row is the atomic claim: only one driver can create it.
+          try {
+            await db.createRow({
+              databaseId: "rydgo_main", tableId: "ride_events", rowId: rideId,
+              data: { ride_id: rideId, actor_user_id: user.$id, event_type: "accepted", details: JSON.stringify({ previousStatus: ride.status, nextStatus: "accepted", claim: true }), created_at: now },
+              permissions: [Permission.read(Role.user(ride.rider_user_id)), Permission.read(Role.user(user.$id))]
+            });
+          } catch (claimError: any) {
+            if (claimError?.code === 409) return res.json({ ok: false, message: "Another driver has already claimed this ride." }, 409);
+            throw claimError;
+          }
         } else {
           if (!assignedDriver || (nextStatus === "started" && ride.status !== "accepted") ||
               (nextStatus === "completed" && ride.status !== "started")) {
@@ -154,12 +165,22 @@ export default async ({ req, res, log, error }: any) => {
           patch = nextStatus === "started" ? { status: "started", started_at: now } : { status: "completed", completed_at: now };
         }
       }
-      const updated = await db.updateRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId, data: patch });
-      await db.createRow({
-        databaseId: "rydgo_main", tableId: "ride_events", rowId: ID.unique(),
-        data: { ride_id: rideId, actor_user_id: user.$id, event_type: nextStatus, details: JSON.stringify({ previousStatus: ride.status, nextStatus }), created_at: now },
-        permissions: [Permission.read(Role.user(ride.rider_user_id)), ...(ride.driver_user_id ? [Permission.read(Role.user(ride.driver_user_id))] : [])]
-      });
+      let updated: any;
+      try {
+        updated = await db.updateRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId, data: patch });
+      } catch (updateError) {
+        if (nextStatus === "accepted") {
+          try { await db.deleteRow({ databaseId: "rydgo_main", tableId: "ride_events", rowId: rideId }); } catch (_) {}
+        }
+        throw updateError;
+      }
+      if (nextStatus !== "accepted") {
+        await db.createRow({
+          databaseId: "rydgo_main", tableId: "ride_events", rowId: ID.unique(),
+          data: { ride_id: rideId, actor_user_id: user.$id, event_type: nextStatus, details: JSON.stringify({ previousStatus: ride.status, nextStatus }), created_at: now },
+          permissions: [Permission.read(Role.user(ride.rider_user_id)), ...(ride.driver_user_id ? [Permission.read(Role.user(ride.driver_user_id))] : [])]
+        });
+      }
       log("Ride " + rideId + " transitioned to " + nextStatus + " by " + user.$id);
       return res.json({ ok: true, rideId: updated.$id, status: nextStatus });
     }
