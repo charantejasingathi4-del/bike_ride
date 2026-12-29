@@ -22,6 +22,7 @@ class _AuthPageState extends State<AuthPage> {
   bool _otpSent = false;
   bool _busy = false;
   String? _tokenId;
+  String? _tokenUserId;
   String? _error;
   String? _notice;
 
@@ -65,6 +66,7 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       setState(() {
         _tokenId = token.$id;
+        _tokenUserId = token.userId;
         _otpSent = true;
         _notice = _channel == _AuthChannel.phone
             ? 'Enter the verification code sent by SMS to $_identifier.'
@@ -88,7 +90,7 @@ class _AuthPageState extends State<AuthPage> {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      await RydgoBackend.account.createSession(tokenId: _tokenId!, secret: code);
+      await RydgoBackend.account.createSession(userId: _tokenUserId!, secret: code);
       if (_register && _name.text.trim().isNotEmpty) {
         await RydgoBackend.account.updateName(name: _name.text.trim());
       }
@@ -113,6 +115,7 @@ class _AuthPageState extends State<AuthPage> {
       _channel = channel;
       _otpSent = false;
       _tokenId = null;
+      _tokenUserId = null;
       _otp.clear();
       _error = null;
       _notice = null;
