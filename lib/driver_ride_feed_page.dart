@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'rydgo_function_service.dart';
 
 class DriverRideFeedPage extends StatefulWidget {
@@ -13,6 +15,8 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
   bool _loading = false;
   String? _error;
   List<Map<String, dynamic>> _rides = const [];
+  StreamSubscription<Position>? _positionSubscription;
+  String _locationStatus = 'Location sharing is off';
 
   Future<void> _setOnline(bool value) async {
     setState(() { _loading = true; _error = null; });
@@ -20,13 +24,66 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
       await RydgoFunctionService.setDriverOnline(value);
       if (!mounted) return;
       setState(() => _online = value);
-      if (value) await _refresh();
-      else if (mounted) setState(() => _rides = const []);
+      if (value) {
+        await _startLocationSharing();
+        await _refresh();
+      } else {
+        await _stopLocationSharing();
+        if (mounted) setState(() { _rides = const []; _locationStatus = 'Location sharing is off'; });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _startLocationSharing() async {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      if (mounted) setState(() => _locationStatus = 'Location permission not granted');
+      throw Exception('Allow location access to share your position while online.');
+    }
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) throw Exception('Turn on device location to go online.');
+    await _positionSubscription?.cancel();
+    _positionSubscription = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 25,
+      ),
+    ).listen((position) async {
+      try {
+        await RydgoFunctionService.updateDriverLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracy: position.accuracy,
+          heading: position.heading.isFinite ? position.heading.clamp(0, 359.9) : 0,
+          speed: position.speed.isFinite ? position.speed : 0,
+        );
+        if (mounted) setState(() => _locationStatus = 'Live location sharing active');
+      } catch (e) {
+        if (mounted) setState(() => _locationStatus = 'Location update failed: $e');
+      }
+    }, onError: (Object error) {
+      if (mounted) setState(() => _locationStatus = 'Location stream error: $error');
+    });
+    if (mounted) setState(() => _locationStatus = 'Waiting for GPS fix…');
+  }
+
+  Future<void> _stopLocationSharing() async {
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -73,6 +130,7 @@ class _DriverRideFeedPageState extends State<DriverRideFeedPage> {
               subtitle: const Text('Only approved drivers with approved vehicles can receive eligible requests.'),
               secondary: const Icon(Icons.power_settings_new),
             )),
+            Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_locationStatus, style: Theme.of(context).textTheme.bodySmall)),
             if (_error != null) Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
