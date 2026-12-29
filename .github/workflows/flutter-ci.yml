@@ -75,3 +75,24 @@ jobs:
         run: flutter test
       - name: Build iOS simulator app
         run: flutter build ios --simulator --no-codesign
+
+  appwrite-functions-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        function: [rydgo-profile-provision, rydgo-driver-apply]
+    defaults:
+      run:
+        working-directory: functions/${{ matrix.function }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/${{ matrix.function }}/package.json
+      - name: Install function dependencies
+        run: npm install
+      - name: Type-check function
+        run: npm run build
