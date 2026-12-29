@@ -64,6 +64,34 @@ export default async ({ req, res, log, error }: any) => {
       return res.json({ ok: true, locationUpdatedAt: now });
     }
 
+    if (body.action === "driver_available_rides") {
+      const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
+      if (driver.verification_status !== "approved" || driver.is_online !== true) {
+        return res.json({ ok: false, message: "Only approved online drivers can view available rides." }, 403);
+      }
+      const vehicleRows = await db.listRows({
+        databaseId: "rydgo_main", tableId: "vehicles",
+        queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("verification_status", ["approved"]), Query.limit(10)]
+      });
+      const vehicleTypes = [...new Set(vehicleRows.rows.map((v: any) => String(v.vehicle_type ?? "").toLowerCase()).filter(Boolean))];
+      if (vehicleTypes.length === 0) return res.json({ ok: true, rides: [], message: "No approved vehicle is linked to this driver." });
+      const requested = await db.listRows({
+        databaseId: "rydgo_main", tableId: "rides",
+        queries: [Query.equal("status", ["requested"]), Query.equal("vehicle_type", vehicleTypes), Query.orderAsc("created_at"), Query.limit(30)]
+      });
+      const rides = requested.rows
+        .filter((ride: any) => !ride.driver_user_id)
+        .map((ride: any) => ({
+          rideId: ride.$id,
+          pickup: ride.pickup_label,
+          destination: ride.drop_label,
+          vehicleType: ride.vehicle_type,
+          requestedAt: ride.requested_at ?? ride.created_at,
+          estimatedFare: ride.estimated_fare ?? null
+        }));
+      return res.json({ ok: true, rides });
+    }
+
     if (body.action === "ride_status_update") {
       const rideId = String((body as any).rideId ?? "").trim();
       const nextStatus = String((body as any).status ?? "").trim().toLowerCase();
