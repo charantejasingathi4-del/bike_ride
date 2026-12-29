@@ -1,6 +1,7 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/material.dart';
 import 'appwrite_config.dart';
+import 'driver_documents_page.dart';
 
 class DriverOnboardingPage extends StatefulWidget {
   const DriverOnboardingPage({super.key});
@@ -95,6 +96,14 @@ class _DriverOnboardingPageState extends State<DriverOnboardingPage> {
       const SizedBox(height: 18),
       FilledButton(onPressed: _busy ? null : _submit,
         child: _busy ? const CircularProgressIndicator() : const Text('Submit driver application')),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const DriverDocumentsPage()),
+        ),
+        icon: const Icon(Icons.upload_file),
+        label: const Text('Upload verification documents'),
+      ),
       if (_message != null) ...[
         const SizedBox(height: 14),
         Text(_message!, style: const TextStyle(fontWeight: FontWeight.w600)),
