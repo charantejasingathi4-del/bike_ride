@@ -64,6 +64,26 @@ class RydgoFunctionService {
     return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  static Future<Map<String, dynamic>> updateDriverLocation({
+    required double latitude,
+    required double longitude,
+    required double accuracy,
+    required double heading,
+    required double speed,
+  }) async {
+    return _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {
+        'action': 'driver_location_update',
+        'latitude': latitude,
+        'longitude': longitude,
+        'accuracy': accuracy,
+        'heading': heading,
+        'speed': speed,
+      },
+    );
+  }
+
   static Future<Map<String, dynamic>> updateRideStatus({
     required String rideId,
     required String status,
