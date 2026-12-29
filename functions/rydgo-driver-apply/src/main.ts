@@ -95,8 +95,10 @@ export default async ({ req, res, log, error }: any) => {
     }
 
     if (body.action === "admin_list" || body.action === "admin_review") {
-      const owners = (process.env.OWNER_USER_IDS ?? "").split(",").map(x => x.trim()).filter(Boolean);
-      if (!owners.includes(user.$id)) return res.json({ ok: false, message: "Owner access denied." }, 403);
+      const ownerIds = (process.env.OWNER_USER_IDS ?? "").split(",").map(x => x.trim()).filter(Boolean);
+      const ownerEmails = (process.env.OWNER_EMAILS ?? "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+      const isVerifiedOwnerEmail = user.emailVerification === true && ownerEmails.includes(String(user.email ?? "").toLowerCase());
+      if (!ownerIds.includes(user.$id) && !isVerifiedOwnerEmail) return res.json({ ok: false, message: "Owner access denied." }, 403);
 
       if (body.action === "admin_list") {
         const rows = await db.listRows({ databaseId: "rydgo_main", tableId: "driver_profiles", queries: [Query.equal("verification_status", ["pending"]), Query.limit(100)] });
