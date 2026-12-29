@@ -84,6 +84,15 @@ class RydgoFunctionService {
     );
   }
 
+  static Future<Map<String, dynamic>> riderRideTracking(String rideId) async {
+    final result = await _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': 'rider_ride_tracking', 'rideId': rideId},
+    );
+    final ride = result['ride'];
+    return ride is Map ? Map<String, dynamic>.from(ride) : <String, dynamic>{};
+  }
+
   static Future<Map<String, dynamic>> updateRideStatus({
     required String rideId,
     required String status,
