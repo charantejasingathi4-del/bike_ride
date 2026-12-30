@@ -4,30 +4,40 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 /// Hyderabad-biased, search-as-you-type place picker powered by OpenStreetMap Photon.
+class LocationSelection {
+  const LocationSelection({required this.label, required this.latitude, required this.longitude});
+  final String label;
+  final double latitude;
+  final double longitude;
+}
+
 class LocationSearchField extends StatelessWidget {
   const LocationSearchField({
     super.key,
     required this.controller,
     required this.label,
     required this.icon,
+    this.onLocationSelected,
   });
 
   final TextEditingController controller;
   final String label;
   final IconData icon;
+  final ValueChanged<LocationSelection>? onLocationSelected;
 
   static const _purple = Color(0xFF5B43D6);
 
   Future<void> _openPicker(BuildContext context) async {
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showModalBottomSheet<LocationSelection>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.white,
       builder: (_) => const _LocationPickerSheet(),
     );
-    if (selected != null && selected.isNotEmpty) {
-      controller.text = selected;
+    if (selected != null) {
+      controller.text = selected.label;
+      onLocationSelected?.call(selected);
     }
   }
 
@@ -162,7 +172,7 @@ class _LocationPickerSheetState extends State<_LocationPickerSheet> {
                             ),
                             title: Text(place.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text(place.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            onTap: () => Navigator.pop(context, place.fullLabel),
+                            onTap: () => Navigator.pop(context, LocationSelection(label: place.fullLabel, latitude: place.latitude, longitude: place.longitude)),
                           );
                         },
                       ),
@@ -176,14 +186,24 @@ class _LocationPickerSheetState extends State<_LocationPickerSheet> {
 }
 
 class _Place {
-  const _Place({required this.title, required this.subtitle, required this.fullLabel});
+  const _Place({required this.title, required this.subtitle, required this.fullLabel, required this.latitude, required this.longitude});
 
   final String title;
   final String subtitle;
   final String fullLabel;
+  final double latitude;
+  final double longitude;
 
   factory _Place.fromJson(Map<String, dynamic> feature) {
     final props = feature['properties'] as Map<String, dynamic>? ?? {};
+    final geometry = feature['geometry'] as Map<String, dynamic>? ?? {};
+    final coordinates = geometry['coordinates'] as List<dynamic>? ?? const [];
+    if (coordinates.length < 2) throw const FormatException('Place coordinates are missing');
+    final longitude = (coordinates[0] as num).toDouble();
+    final latitude = (coordinates[1] as num).toDouble();
+    if (!latitude.isFinite || latitude < -90 || latitude > 90 || !longitude.isFinite || longitude < -180 || longitude > 180) {
+      throw const FormatException('Place coordinates are invalid');
+    }
     final name = (props['name'] ?? props['street'] ?? props['district'] ?? 'Selected location').toString();
     final parts = <String>[];
     for (final key in ['street', 'district', 'city', 'state', 'postcode', 'country']) {
@@ -191,6 +211,6 @@ class _Place {
       if (value != null && value.isNotEmpty && value != name && !parts.contains(value)) parts.add(value);
     }
     final subtitle = parts.join(', ');
-    return _Place(title: name, subtitle: subtitle, fullLabel: [name, ...parts].join(', '));
+    return _Place(title: name, subtitle: subtitle, fullLabel: [name, ...parts].join(', '), latitude: latitude, longitude: longitude);
   }
 }
