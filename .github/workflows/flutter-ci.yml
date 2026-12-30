@@ -165,19 +165,19 @@ jobs:
           key = os.environ.get("MAPS_API_KEY", "").strip() or "YOUR_GOOGLE_MAPS_API_KEY"
           plist = Path("ios/Runner/Info.plist")
           source = plist.read_text()
-          entry = '<key>GMSApiKey</key>\\n    <string>' + key + '</string>'
+          entry = '<key>GMSApiKey</key>\n    <string>' + key + '</string>'
           if "<key>GMSApiKey</key>" in source:
               import re
-              source = re.sub(r'<key>GMSApiKey</key>\\s*<string>.*?</string>', entry, source, count=1)
+              source = re.sub(r'<key>GMSApiKey</key>\s*<string>.*?</string>', entry, source, count=1)
           else:
-              source = source.replace("</dict>", entry + "\\n</dict>", 1)
+              source = source.replace("</dict>", entry + "\n</dict>", 1)
           plist.write_text(source)
           app_delegate = Path("ios/Runner/AppDelegate.swift")
           if app_delegate.exists():
               swift = app_delegate.read_text()
               if "import GoogleMaps" not in swift:
-                  swift = swift.replace("import Flutter", "import Flutter\\nimport GoogleMaps", 1)
-              call = '    GMSServices.provideAPIKey(Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String ?? "")\\n'
+                  swift = swift.replace("import Flutter", "import Flutter\nimport GoogleMaps", 1)
+              call = '    GMSServices.provideAPIKey(Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String ?? "")\n'
               if "GMSServices.provideAPIKey" not in swift:
                   marker = "    GeneratedPluginRegistrant.register(with: self)"
                   swift = swift.replace(marker, call + marker, 1)
