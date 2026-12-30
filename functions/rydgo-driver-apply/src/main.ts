@@ -88,7 +88,10 @@ export default async ({ req, res, log, error }: any) => {
       if (ride.rider_user_id !== user.$id) return res.json({ ok: false, message: "You cannot view this ride." }, 403);
       let driverLocation: Record<string, unknown> | null = null;
       let locationUpdatedAt: string | null = null;
-      if (ride.driver_user_id) {
+      // Share live driver location only while the trip is active. Once a ride is
+      // completed or cancelled, the rider can still see its final status but
+      // must not continue receiving the driver's personal location.
+      if (ride.driver_user_id && ["accepted", "started"].includes(String(ride.status))) {
         const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: String(ride.driver_user_id) });
         if (driver.last_location_json && driver.location_updated_at) {
           const ageMs = Date.now() - new Date(String(driver.location_updated_at)).getTime();
