@@ -81,6 +81,51 @@ export default async ({ req, res, log, error }: any) => {
       return res.json({ ok: true, locationUpdatedAt: now });
     }
 
+    if (body.action === "rider_my_rides") {
+      const rows = await db.listRows({
+        databaseId: "rydgo_main", tableId: "rides",
+        queries: [Query.equal("rider_user_id", [user.$id]), Query.orderDesc("created_at"), Query.limit(50)]
+      });
+      return res.json({
+        ok: true,
+        rides: rows.rows.map((ride: any) => ({
+          rideId: ride.$id,
+          pickup: ride.pickup_label,
+          destination: ride.drop_label,
+          vehicleType: ride.vehicle_type,
+          status: ride.status,
+          createdAt: ride.created_at ?? ride.$createdAt,
+          requestedAt: ride.requested_at ?? null,
+          acceptedAt: ride.accepted_at ?? null,
+          startedAt: ride.started_at ?? null,
+          completedAt: ride.completed_at ?? null,
+          estimatedFare: ride.estimated_fare ?? null
+        }))
+      });
+    }
+
+    if (body.action === "rider_cancel_ride") {
+      const rideId = String((body as any).rideId ?? "").trim();
+      if (!rideId) return res.json({ ok: false, message: "Ride ID is required." }, 400);
+      const ride = await db.getRow({ databaseId: "rydgo_main", tableId: "rides", rowId: rideId });
+      if (ride.rider_user_id !== user.$id) return res.json({ ok: false, message: "You cannot cancel another rider's booking." }, 403);
+      if (ride.status !== "requested" || ride.driver_user_id) {
+        return res.json({ ok: false, message: "A ride can only be cancelled before a driver accepts it." }, 409);
+      }
+      const now = new Date().toISOString();
+      const updated = await db.updateRow({
+        databaseId: "rydgo_main", tableId: "rides", rowId: rideId,
+        data: { status: "cancelled", cancelled_at: now, cancelled_by: user.$id }
+      });
+      await db.createRow({
+        databaseId: "rydgo_main", tableId: "ride_events", rowId: ID.unique(),
+        data: { ride_id: rideId, actor_user_id: user.$id, event_type: "cancelled", details: JSON.stringify({ previousStatus: ride.status, nextStatus: "cancelled", reason: "rider_cancelled_before_acceptance" }), created_at: now },
+        permissions: [Permission.read(Role.user(user.$id))]
+      });
+      log("Rider " + user.$id + " cancelled unassigned ride " + rideId);
+      return res.json({ ok: true, rideId: updated.$id, status: "cancelled", cancelledAt: now });
+    }
+
     if (body.action === "rider_ride_tracking") {
       const rideId = String((body as any).rideId ?? "").trim();
       if (!rideId) return res.json({ ok: false, message: "Ride ID is required." }, 400);
