@@ -35,6 +35,10 @@ class RydgoFunctionService {
     required String pickup,
     required String destination,
     required String vehicleType,
+    required double pickupLatitude,
+    required double pickupLongitude,
+    required double destinationLatitude,
+    required double destinationLongitude,
   }) async {
     return _execute(
       functionId: 'rydgo-driver-apply',
@@ -43,6 +47,10 @@ class RydgoFunctionService {
         'pickup': pickup,
         'destination': destination,
         'vehicleType': vehicleType,
+        'pickupLatitude': pickupLatitude,
+        'pickupLongitude': pickupLongitude,
+        'destinationLatitude': destinationLatitude,
+        'destinationLongitude': destinationLongitude,
       },
     );
   }
