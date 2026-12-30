@@ -98,6 +98,25 @@ class RydgoFunctionService {
     );
   }
 
+  static Future<List<Map<String, dynamic>>> riderMyRides() async {
+    final result = await _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': 'rider_my_rides'},
+    );
+    final rows = result['rides'];
+    if (rows is! List) return <Map<String, dynamic>>[];
+    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  static Future<Map<String, dynamic>> cancelRiderRide(String rideId) async {
+    final cleanId = rideId.trim();
+    if (cleanId.isEmpty) throw ArgumentError('Ride ID is required.');
+    return _execute(
+      functionId: 'rydgo-driver-apply',
+      body: {'action': 'rider_cancel_ride', 'rideId': cleanId},
+    );
+  }
+
   static Future<Map<String, dynamic>> riderRideTracking(String rideId) async {
     final result = await _execute(
       functionId: 'rydgo-driver-apply',
