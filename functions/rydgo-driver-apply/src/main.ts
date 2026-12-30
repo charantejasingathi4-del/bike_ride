@@ -176,6 +176,32 @@ export default async ({ req, res, log, error }: any) => {
           if (driver.verification_status !== "approved" || driver.is_online !== true || ride.status !== "requested" || ride.driver_user_id) {
             return res.json({ ok: false, message: "Only an approved online driver can accept an unassigned requested ride." }, 403);
           }
+
+          // Enforce the same vehicle and proximity rules at acceptance time;
+          // the available-rides feed is only a convenience and is not a security boundary.
+          const driverLocation = (() => {
+            try { return JSON.parse(String(driver.last_location_json ?? "")); } catch { return null; }
+          })();
+          const locationAge = driver.location_updated_at ? Date.now() - new Date(String(driver.location_updated_at)).getTime() : Number.POSITIVE_INFINITY;
+          if (!driverLocation || !Number.isFinite(Number(driverLocation.latitude)) ||
+              !Number.isFinite(Number(driverLocation.longitude)) || locationAge < 0 || locationAge > 120000) {
+            return res.json({ ok: false, message: "Share a fresh GPS location before accepting rides." }, 409);
+          }
+          const approvedVehicles = await db.listRows({
+            databaseId: "rydgo_main", tableId: "vehicles",
+            queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("verification_status", ["approved"]), Query.equal("vehicle_type", [String(ride.vehicle_type ?? "").toLowerCase()]), Query.limit(1)]
+          });
+          if (approvedVehicles.total === 0) {
+            return res.json({ ok: false, message: "You do not have an approved vehicle for this ride type." }, 403);
+          }
+          let pickup: any;
+          try { pickup = JSON.parse(String(ride.route_json ?? "")).pickup; } catch { pickup = null; }
+          const pickupLat = Number(pickup?.latitude);
+          const pickupLon = Number(pickup?.longitude);
+          if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLon) ||
+              distanceKm(Number(driverLocation.latitude), Number(driverLocation.longitude), pickupLat, pickupLon) > 10) {
+            return res.json({ ok: false, message: "This pickup is outside your 10 km matching area." }, 403);
+          }
           patch = { status: "accepted", driver_user_id: user.$id, accepted_at: now };
           // A deterministic event row is the atomic claim: only one driver can create it.
           try {
