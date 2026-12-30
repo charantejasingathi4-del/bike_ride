@@ -1,6 +1,6 @@
 import { Account, Client, ID, Permission, Query, Role, TablesDB } from "node-appwrite";
 
-type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string };
+type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string; pickupLatitude?: number; pickupLongitude?: number; destinationLatitude?: number; destinationLongitude?: number };
 
 export default async ({ req, res, log, error }: any) => {
   try {
@@ -211,11 +211,23 @@ export default async ({ req, res, log, error }: any) => {
       const pickup = String((body as any).pickup ?? "").trim();
       const destination = String((body as any).destination ?? "").trim();
       const vehicleType = String((body as any).vehicleType ?? "").trim().toLowerCase();
+      const pickupLatitude = Number(body.pickupLatitude);
+      const pickupLongitude = Number(body.pickupLongitude);
+      const destinationLatitude = Number(body.destinationLatitude);
+      const destinationLongitude = Number(body.destinationLongitude);
       if (pickup.length < 2 || pickup.length > 255 || destination.length < 2 || destination.length > 255) {
         return res.json({ ok: false, message: "Enter valid pickup and destination locations." }, 400);
       }
       if (!["bike", "auto", "cab", "pool", "ev"].includes(vehicleType)) {
         return res.json({ ok: false, message: "Unsupported vehicle type." }, 400);
+      }
+      const coordinatesValid =
+        Number.isFinite(pickupLatitude) && pickupLatitude >= -90 && pickupLatitude <= 90 &&
+        Number.isFinite(pickupLongitude) && pickupLongitude >= -180 && pickupLongitude <= 180 &&
+        Number.isFinite(destinationLatitude) && destinationLatitude >= -90 && destinationLatitude <= 90 &&
+        Number.isFinite(destinationLongitude) && destinationLongitude >= -180 && destinationLongitude <= 180;
+      if (!coordinatesValid) {
+        return res.json({ ok: false, message: "Choose valid pickup and destination map locations." }, 400);
       }
       const now = new Date().toISOString();
       const ride = await db.createRow({
@@ -227,6 +239,11 @@ export default async ({ req, res, log, error }: any) => {
           pickup_label: pickup,
           drop_label: destination,
           vehicle_type: vehicleType,
+          route_json: JSON.stringify({
+            routeStatus: "coordinates_received",
+            pickup: { latitude: pickupLatitude, longitude: pickupLongitude },
+            destination: { latitude: destinationLatitude, longitude: destinationLongitude }
+          }),
           status: "requested",
           created_at: now,
           requested_at: now
