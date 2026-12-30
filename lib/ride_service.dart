@@ -9,6 +9,10 @@ class RydgoRideService {
     required String pickup,
     required String destination,
     required String vehicleType,
+    required double pickupLatitude,
+    required double pickupLongitude,
+    required double destinationLatitude,
+    required double destinationLongitude,
   }) async {
     if (riderUserId.trim().isEmpty) {
       throw ArgumentError('An authenticated rider is required.');
@@ -27,6 +31,10 @@ class RydgoRideService {
       pickup: cleanPickup,
       destination: cleanDestination,
       vehicleType: vehicleType,
+      pickupLatitude: pickupLatitude,
+      pickupLongitude: pickupLongitude,
+      destinationLatitude: destinationLatitude,
+      destinationLongitude: destinationLongitude,
     );
     final rideId = result['rideId'];
     if (rideId is! String || rideId.isEmpty) {
