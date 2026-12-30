@@ -113,15 +113,28 @@ export default async ({ req, res, log, error }: any) => {
         return res.json({ ok: false, message: "A ride can only be cancelled before a driver accepts it." }, 409);
       }
       const now = new Date().toISOString();
-      const updated = await db.updateRow({
-        databaseId: "rydgo_main", tableId: "rides", rowId: rideId,
-        data: { status: "cancelled", cancelled_at: now, cancelled_by: user.$id }
-      });
-      await db.createRow({
-        databaseId: "rydgo_main", tableId: "ride_events", rowId: ID.unique(),
-        data: { ride_id: rideId, actor_user_id: user.$id, event_type: "cancelled", details: JSON.stringify({ previousStatus: ride.status, nextStatus: "cancelled", reason: "rider_cancelled_before_acceptance" }), created_at: now },
-        permissions: [Permission.read(Role.user(user.$id))]
-      });
+      // Share the deterministic claim row with driver acceptance. Only one side
+      // can win the race between accepting and cancelling a requested ride.
+      try {
+        await db.createRow({
+          databaseId: "rydgo_main", tableId: "ride_events", rowId: rideId,
+          data: { ride_id: rideId, actor_user_id: user.$id, event_type: "cancelled", details: JSON.stringify({ previousStatus: ride.status, nextStatus: "cancelled", reason: "rider_cancelled_before_acceptance", claim: true }), created_at: now },
+          permissions: [Permission.read(Role.user(user.$id))]
+        });
+      } catch (claimError: any) {
+        if (claimError?.code === 409) return res.json({ ok: false, message: "A driver has already accepted this ride or the booking is being updated." }, 409);
+        throw claimError;
+      }
+      let updated: any;
+      try {
+        updated = await db.updateRow({
+          databaseId: "rydgo_main", tableId: "rides", rowId: rideId,
+          data: { status: "cancelled", cancelled_at: now, cancelled_by: user.$id }
+        });
+      } catch (updateError) {
+        try { await db.deleteRow({ databaseId: "rydgo_main", tableId: "ride_events", rowId: rideId }); } catch (_) {}
+        throw updateError;
+      }
       log("Rider " + user.$id + " cancelled unassigned ride " + rideId);
       return res.json({ ok: true, rideId: updated.$id, status: "cancelled", cancelledAt: now });
     }
