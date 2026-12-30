@@ -5,6 +5,7 @@ import 'driver_onboarding_page.dart';
 import 'location_search_field.dart';
 import 'driver_ride_feed_page.dart';
 import 'rider_ride_tracking_page.dart';
+import 'rider_bookings_page.dart';
 import 'rydgo_function_service.dart';
 import 'owner_dashboard_page.dart';
 
@@ -148,6 +149,13 @@ class _RoleHomePageState extends State<RoleHomePage> {
                 child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert), label: const Text('Swap pickup & destination')),
               ),
               LocationSearchField(controller: destination, label: 'Where to?', icon: Icons.location_on_outlined, onLocationSelected: (value) => setState(() => destinationSelection = value)),
+              Card(child: ListTile(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: const Text('My bookings'),
+                subtitle: const Text('View ride history, track and cancel pending requests.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiderBookingsPage())),
+              )),
               const SizedBox(height: 16),
               const Text('Choose your ride', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
