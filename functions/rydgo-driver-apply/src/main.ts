@@ -1,5 +1,13 @@
 import { Account, Client, ID, Permission, Query, Role, TablesDB } from "node-appwrite";
 
+const distanceKm = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
+  const radians = (value: number) => value * Math.PI / 180;
+  const dLat = radians(bLat - aLat);
+  const dLon = radians(bLon - aLon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(aLat)) * Math.cos(radians(bLat)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+};
+
 type Payload = { action?: string; fullName?: string; vehicleType?: string; registrationNumber?: string; model?: string; driverUserId?: string; decision?: string; pickupLatitude?: number; pickupLongitude?: number; destinationLatitude?: number; destinationLongitude?: number };
 
 export default async ({ req, res, log, error }: any) => {
@@ -119,30 +127,28 @@ export default async ({ req, res, log, error }: any) => {
 
     if (body.action === "driver_available_rides") {
       const driver = await db.getRow({ databaseId: "rydgo_main", tableId: "driver_profiles", rowId: user.$id });
-      if (driver.verification_status !== "approved" || driver.is_online !== true) {
-        return res.json({ ok: false, message: "Only approved online drivers can view available rides." }, 403);
-      }
-      const vehicleRows = await db.listRows({
-        databaseId: "rydgo_main", tableId: "vehicles",
-        queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("verification_status", ["approved"]), Query.limit(10)]
-      });
+      if (driver.verification_status !== "approved" || driver.is_online !== true) return res.json({ ok: false, message: "Only approved online drivers can view available rides." }, 403);
+      let driverLocation: any;
+      try { driverLocation = JSON.parse(String(driver.last_location_json ?? "")); } catch { driverLocation = null; }
+      const locationAge = driver.location_updated_at ? Date.now() - new Date(String(driver.location_updated_at)).getTime() : Number.POSITIVE_INFINITY;
+      if (!driverLocation || !Number.isFinite(Number(driverLocation.latitude)) || !Number.isFinite(Number(driverLocation.longitude)) || locationAge < 0 || locationAge > 120000) return res.json({ ok: true, rides: [], message: "Waiting for a fresh driver GPS location." });
+      const vehicleRows = await db.listRows({ databaseId: "rydgo_main", tableId: "vehicles", queries: [Query.equal("driver_user_id", [user.$id]), Query.equal("verification_status", ["approved"]), Query.limit(10)] });
       const vehicleTypes = [...new Set(vehicleRows.rows.map((v: any) => String(v.vehicle_type ?? "").toLowerCase()).filter(Boolean))];
       if (vehicleTypes.length === 0) return res.json({ ok: true, rides: [], message: "No approved vehicle is linked to this driver." });
-      const requested = await db.listRows({
-        databaseId: "rydgo_main", tableId: "rides",
-        queries: [Query.equal("status", ["requested"]), Query.equal("vehicle_type", vehicleTypes), Query.orderAsc("created_at"), Query.limit(30)]
-      });
-      const rides = requested.rows
-        .filter((ride: any) => !ride.driver_user_id)
-        .map((ride: any) => ({
-          rideId: ride.$id,
-          pickup: ride.pickup_label,
-          destination: ride.drop_label,
-          vehicleType: ride.vehicle_type,
-          requestedAt: ride.requested_at ?? ride.created_at,
-          estimatedFare: ride.estimated_fare ?? null
-        }));
-      return res.json({ ok: true, rides });
+      const requested = await db.listRows({ databaseId: "rydgo_main", tableId: "rides", queries: [Query.equal("status", ["requested"]), Query.equal("vehicle_type", vehicleTypes), Query.orderAsc("created_at"), Query.limit(100)] });
+      const rides = requested.rows.flatMap((ride: any) => {
+        if (ride.driver_user_id) return [];
+        try {
+          const route = JSON.parse(String(ride.route_json ?? ""));
+          const pickupLat = Number(route.pickup?.latitude);
+          const pickupLon = Number(route.pickup?.longitude);
+          if (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLon)) return [];
+          const distance = distanceKm(Number(driverLocation.latitude), Number(driverLocation.longitude), pickupLat, pickupLon);
+          if (distance > 10) return [];
+          return [{ rideId: ride.$id, pickup: ride.pickup_label, destination: ride.drop_label, vehicleType: ride.vehicle_type, requestedAt: ride.requested_at ?? ride.created_at, estimatedFare: ride.estimated_fare ?? null, pickupDistanceKm: Math.round(distance * 10) / 10 }];
+        } catch { return []; }
+      }).sort((a: any, b: any) => a.pickupDistanceKm - b.pickupDistanceKm);
+      return res.json({ ok: true, rides, matchingRadiusKm: 10, sort: "nearest_first" });
     }
 
     if (body.action === "ride_status_update") {
@@ -251,7 +257,7 @@ export default async ({ req, res, log, error }: any) => {
         permissions: [Permission.read(Role.user(user.$id))]
       });
       log("Ride request created for rider " + user.$id + " (" + ride.$id + ")");
-      return res.json({ ok: true, rideId: ride.$id, status: "requested", message: "Ride request saved. Driver matching is not active yet." });
+      return res.json({ ok: true, rideId: ride.$id, status: "requested", message: "Ride request saved. Nearby approved online drivers can now see it, sorted by pickup distance." });
     }
 
     if (body.action === "admin_list" || body.action === "admin_review") {
