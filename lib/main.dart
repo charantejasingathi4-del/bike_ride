@@ -44,9 +44,11 @@ class _RoleHomePageState extends State<RoleHomePage> {
   bool bookingBusy = false;
   final pickup = TextEditingController();
   final destination = TextEditingController();
+  LocationSelection? pickupSelection;
+  LocationSelection? destinationSelection;
 
   Future<void> _requestRide() async {
-    if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty) {
+    if (pickup.text.trim().isEmpty || destination.text.trim().isEmpty || pickupSelection == null || destinationSelection == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose pickup and destination first.')));
       return;
     }
@@ -56,6 +58,10 @@ class _RoleHomePageState extends State<RoleHomePage> {
         pickup: pickup.text.trim(),
         destination: destination.text.trim(),
         vehicleType: vehicle.toLowerCase(),
+        pickupLatitude: pickupSelection!.latitude,
+        pickupLongitude: pickupSelection!.longitude,
+        destinationLatitude: destinationSelection!.latitude,
+        destinationLongitude: destinationSelection!.longitude,
       );
       final rideId = '${result['rideId'] ?? ''}';
       if (!mounted) return;
@@ -73,6 +79,9 @@ class _RoleHomePageState extends State<RoleHomePage> {
     final oldPickup = pickup.text;
     pickup.text = destination.text;
     destination.text = oldPickup;
+    final oldSelection = pickupSelection;
+    pickupSelection = destinationSelection;
+    destinationSelection = oldSelection;
   }
 
   @override
@@ -132,12 +141,12 @@ class _RoleHomePageState extends State<RoleHomePage> {
             if (role == 'Rider') ...[
               const Text('Where are you going?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              LocationSearchField(controller: pickup, label: 'Pickup location', icon: Icons.my_location),
+              LocationSearchField(controller: pickup, label: 'Pickup location', icon: Icons.my_location, onLocationSelected: (value) => setState(() => pickupSelection = value)),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(onPressed: _swapLocations, icon: const Icon(Icons.swap_vert), label: const Text('Swap pickup & destination')),
               ),
-              LocationSearchField(controller: destination, label: 'Where to?', icon: Icons.location_on_outlined),
+              LocationSearchField(controller: destination, label: 'Where to?', icon: Icons.location_on_outlined, onLocationSelected: (value) => setState(() => destinationSelection = value)),
               const SizedBox(height: 16),
               const Text('Choose your ride', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
