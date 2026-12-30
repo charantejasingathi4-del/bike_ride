@@ -66,6 +66,8 @@ class _OwnerDashboardPageState extends State<OwnerDashboardPage> {
         driverUserId: userId,
         decision: decision,
       );
+      if (!mounted) return;
+      setState(() => _loading = false);
       await _loadApplications();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
