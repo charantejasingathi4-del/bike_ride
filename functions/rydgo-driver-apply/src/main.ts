@@ -313,8 +313,8 @@ export default async ({ req, res, log, error }: any) => {
       }
       const fareRates: Record<string, { base: number; perKm: number }> = {
         bike: { base: 22, perKm: 8 },
-        auto: { base: 35, perKm: 13 },
-        cab: { base: 65, perKm: 18 },
+        auto: { base: 35, perKm: 12 },
+        cab: { base: 60, perKm: 17 },
         pool: { base: 18, perKm: 6 }
       };
       const rate = fareRates[vehicleType];
