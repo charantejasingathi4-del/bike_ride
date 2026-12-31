@@ -311,8 +311,15 @@ export default async ({ req, res, log, error }: any) => {
       if (pickup.length < 2 || pickup.length > 255 || destination.length < 2 || destination.length > 255) {
         return res.json({ ok: false, message: "Enter valid pickup and destination locations." }, 400);
       }
-      if (!["bike", "auto", "cab", "pool", "ev"].includes(vehicleType)) {
-        return res.json({ ok: false, message: "Unsupported vehicle type." }, 400);
+      const fareRates: Record<string, { base: number; perKm: number }> = {
+        bike: { base: 22, perKm: 8 },
+        auto: { base: 35, perKm: 13 },
+        cab: { base: 65, perKm: 18 },
+        pool: { base: 18, perKm: 6 }
+      };
+      const rate = fareRates[vehicleType];
+      if (!rate) {
+        return res.json({ ok: false, message: "Unsupported vehicle type or fare pricing is not configured yet." }, 400);
       }
       const coordinatesValid =
         Number.isFinite(pickupLatitude) && pickupLatitude >= -90 && pickupLatitude <= 90 &&
@@ -322,6 +329,11 @@ export default async ({ req, res, log, error }: any) => {
       if (!coordinatesValid) {
         return res.json({ ok: false, message: "Choose valid pickup and destination map locations." }, 400);
       }
+      // Server-side indicative fare: straight-line distance with a 1.3 road-distance
+      // factor. This is an estimate only; final fare may differ from actual route distance.
+      const straightLineKm = distanceKm(pickupLatitude, pickupLongitude, destinationLatitude, destinationLongitude);
+      const estimatedDistanceKm = straightLineKm * 1.3;
+      const estimatedFare = Math.max(rate.base, Math.round(rate.base + estimatedDistanceKm * rate.perKm));
       const now = new Date().toISOString();
       const ride = await db.createRow({
         databaseId: "rydgo_main",
@@ -332,7 +344,9 @@ export default async ({ req, res, log, error }: any) => {
           pickup_label: pickup,
           drop_label: destination,
           vehicle_type: vehicleType,
+          estimated_fare: estimatedFare,
           route_json: JSON.stringify({
+            fareEstimate: { currency: "INR", amount: estimatedFare, distanceKm: Math.round(estimatedDistanceKm * 10) / 10, method: "straight_line_x1.3", pricingVersion: "2026-12-31-v1" },
             routeStatus: "coordinates_received",
             pickup: { latitude: pickupLatitude, longitude: pickupLongitude },
             destination: { latitude: destinationLatitude, longitude: destinationLongitude }
@@ -344,7 +358,7 @@ export default async ({ req, res, log, error }: any) => {
         permissions: [Permission.read(Role.user(user.$id))]
       });
       log("Ride request created for rider " + user.$id + " (" + ride.$id + ")");
-      return res.json({ ok: true, rideId: ride.$id, status: "requested", message: "Ride request saved. Nearby approved online drivers can now see it, sorted by pickup distance." });
+      return res.json({ ok: true, rideId: ride.$id, status: "requested", estimatedFare, estimatedDistanceKm: Math.round(estimatedDistanceKm * 10) / 10, currency: "INR", fareType: "indicative", message: "Ride request saved. The fare is an indicative estimate; the final fare may change with the actual route." });
     }
 
     if (body.action === "admin_list" || body.action === "admin_review") {
